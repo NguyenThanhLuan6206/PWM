@@ -282,7 +282,7 @@ This sub-FSM manages level-based writes (`cfg_we`) into the Pending Configuratio
 
 #### Signal Sequence Waveform (WaveDrom)
 
-<!-- Write WaveDrom waveform for config_shadow_fsm here -->
+![Configuration Validation & Shadow Update FSM](../assets/diagrams/config_shadow_timing.png)
 
 
 
@@ -295,9 +295,7 @@ This sub-FSM detects rising edges on `cmd_start` and `cmd_stop`, enforces `STOP`
 
 #### Signal Sequence Waveform (WaveDrom)
 
-<!-- Write WaveDrom waveform for cmd_sync_ctrl_fsm here -->
-
-
+![Command & Synchronous Start/Stop timing](../assets/diagrams/cmd_sync_ctrl_timing.png)
 
 ---
 
@@ -308,7 +306,7 @@ This sub-FSM implements the per-channel Prescaler (`DIV`), Period Tick Counter (
 
 #### Signal Sequence Waveform (WaveDrom)
 
-<!-- Write WaveDrom waveform for waveform_timer_fsm here -->
+![PWM Waveform & Timer Engine timing](../assets/diagrams/waveform_timer_timing.png)
 
 
 
@@ -321,7 +319,7 @@ This sub-FSM controls Continuous (`2'b00`), One-shot (`2'b01`), and Burst (`2'b1
 
 #### Signal Sequence Waveform (WaveDrom)
 
-<!-- Write WaveDrom waveform for mode_repeat_fsm here -->
+![Operation Mode & Repeat Control FSM](../assets/diagrams/mode_repeat_timing.png)
 
 
 
@@ -334,7 +332,7 @@ This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration 
 
 #### Signal Sequence Waveform (WaveDrom)
 
-<!-- Write WaveDrom waveform for irq_ctrl_fsm here -->
+![Sticky Interrupt & EOI Controller FSM](../assets/diagrams/irq_ctrl_timing.png)
 
 
 
