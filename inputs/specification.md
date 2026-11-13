@@ -66,61 +66,51 @@ Parameters define the hardware structure at IP instantiation time and do not cha
 | :--- | :---: | :--- |
 | `N_CH` | `8` | Number of PWM channels instantiated in the IP. |
 | `CNT_W` | `32` | Bit-width of the timer counters and timing configuration signals. |
-| `CH_ID_W` | `3` | Bit-width required to select a channel, derived from `N_CH` ($\max(1, \lceil\log_2(\text{N\_CH})\rceil)$). |
-
-### 2.2 Interface Overview
-`PWM_CORE` groups its signals into four functional interfaces:
-1. **Clock & Reset Interface (`clk`, `rst_n`):** Synchronous rising-edge clock and active-low reset.
-2. **Configuration Interface (`cfg_*`):** Sets up operating parameters (Frequency, Duty Cycle, Phase, Divider, Mode, Repeat, Polarity, Idle Level) into the selected channel's **Pending Configuration** when `cfg_we` is HIGH. Writing a configuration does not automatically start PWM or alter current outputs.
-3. **Command Interface (`cmd_*`):** Instructs `PWM_CORE` when to perform actions (`cmd_apply`, `cmd_start`, `cmd_stop`) across the channels selected by `cmd_ch_mask`.
-4. **Status, Output & Interrupt Interface (`pwm_out`, `ch_*`, `irq_*`):** Reports real-time channel readiness (`ch_ready`), activity (`ch_running`), pending shadow updates (`ch_update_pending`), modulated outputs (`pwm_out`), and sticky interrupt requests (`irq`, `irq_status`).
+| `CH_ID_W` | `3` | Bit-width required to select a channel, derived from `N_CH`. |
 
 ### 2.3 Clock & Reset Interface
 
 | Signal | Direction | Width | Description |
 | :--- | :---: | :---: | :--- |
-| `clk` | Input | `1` | Primary IP clock. All sequential logic operates on the rising edge of `clk`. |
-| `rst_n` | Input | `1` | Active-low reset. When `LOW`, resets all channels, configurations, and status flags. |
+| `clk` | Input | `1` | Clock signal. |
+| `rst_n` | Input | `1` | Active low reset signal. |
 
 ### 2.4 Configuration Interface (`cfg_*`)
 
 | Signal | Direction | Width | Description |
 | :--- | :---: | :---: | :--- |
-| `cfg_we` | Input | `1` | Configuration write enable. When `HIGH` at the rising edge of `clk`, writes `cfg_*` into the Pending Configuration of channel `cfg_ch_id`. |
-| `cfg_ch_id` | Input | `CH_ID_W` | Selects the target channel to configure (`0` to `N_CH-1`). |
-| `cfg_period` | Input | `CNT_W` | Number of timer ticks in one PWM Period (determines Frequency). |
-| `cfg_width` | Input | `CNT_W` | Number of timer ticks the output stays at the Active level (determines Duty Cycle). |
-| `cfg_phase` | Input | `CNT_W` | Number of timer ticks to delay the Active pulse from the beginning of the Period. |
-| `cfg_div` | Input | `CNT_W` | Clock division factor; timer tick rate is divided by `cfg_div + 1`. |
-| `cfg_mode` | Input | `2` | Operation mode selection: `2'b00` = Continuous, `2'b01` = One-shot, `2'b10` = Burst. |
-| `cfg_repeat` | Input | `CNT_W` | Number of PWM Periods to generate in Burst Mode (`cfg_mode == 2'b10`). |
-| `cfg_polarity` | Input | `1` | Output active polarity: `0` = Active-high, `1` = Active-low. |
-| `cfg_idle_level` | Input | `1` | Output logic level driven on `pwm_out` when the channel is inactive (`IDLE` / `STOP`). |
+| `cfg_we` | Input | `1` | Configuration write enable signal. |
+| `cfg_ch_id` | Input | `CH_ID_W` | Target channel ID to configure (`0` to `N_CH-1`). |
+| `cfg_period` | Input | `CNT_W` | PWM period in timer ticks. |
+| `cfg_width` | Input | `CNT_W` | Active pulse width in timer ticks. |
+| `cfg_phase` | Input | `CNT_W` | Phase delay in timer ticks. |
+| `cfg_div` | Input | `CNT_W` | Clock prescaler divider (divides `clk` by `cfg_div + 1`). |
+| `cfg_mode` | Input | `2` | Operation mode selection:<br>`00`: Continuous<br>`01`: One-shot<br>`10`: Burst<br>`11`: Reserved / Invalid |
+| `cfg_repeat` | Input | `CNT_W` | Number of PWM periods in Burst Mode. |
+| `cfg_polarity` | Input | `1` | Output active polarity:<br>`0`: Active-high<br>`1`: Active-low |
+| `cfg_idle_level` | Input | `1` | Output level when channel is idle/stopped:<br>`0`: Logic Low<br>`1`: Logic High |
 
 ### 2.5 Command Interface (`cmd_*`)
 
 | Signal | Direction | Width | Description |
 | :--- | :---: | :---: | :--- |
-| `cmd_ch_mask` | Input | `N_CH` | Channel selection bitmask for commands; bit `i` targets Channel `i`. |
-| `cmd_apply` | Input | `1` | Validates and transfers Pending Configuration to Active Configuration for masked channels. If a channel is `RUNNING`, the transfer waits until the Period Boundary. |
-| `cmd_start` | Input | `1` | Starts PWM generation on masked channels that have a valid Active Configuration. |
-| `cmd_stop` | Input | `1` | Immediately stops masked channels and returns their `pwm_out` to `cfg_idle_level`. |
+| `cmd_ch_mask` | Input | `N_CH` | Channel selection bitmask:<br>`Bit i = 1`: Target Channel `i`<br>`Bit i = 0`: Ignore Channel `i` |
+| `cmd_apply` | Input | `1` | Configuration apply command (`Pending` → `Active`). |
+| `cmd_start` | Input | `1` | Channel start command. |
+| `cmd_stop` | Input | `1` | Channel stop command. |
 
 ### 2.6 Interrupt Interface (`irq_*`)
 
 | Signal | Direction | Width | Description |
 | :--- | :---: | :---: | :--- |
-| `irq_enable` | Input | `2*N_CH` | Interrupt enable mask selecting which events can assert `irq`. |
-| `irq_eoi` | Input | `2*N_CH` | End-of-Interrupt clear mask; a `HIGH` bit at the rising edge of `clk` clears the corresponding pending status bit. |
-| `irq` | Output | `1` | Global interrupt output; held `HIGH` whenever any enabled event is pending (`|(irq_status & irq_enable)`). |
-| `irq_status` | Output | `2*N_CH` | Sticky interrupt status vector recording Channel Done and Configuration Error events. |
+| `irq_enable` | Input | `2*N_CH` | Interrupt enable mask:<br>`Bit k = 1`: Enable interrupt `k`<br>`Bit k = 0`: Mask interrupt `k` |
+| `irq_eoi` | Input | `2*N_CH` | End-of-Interrupt clear mask:<br>`Bit k = 1`: Clear `irq_status[k]` |
+| `irq` | Output | `1` | Global interrupt output:<br>`1`: Enabled interrupt pending<br>`0`: No active interrupt |
+| `irq_status` | Output | `2*N_CH` | Sticky interrupt status vector:<br>`[N_CH-1:0]`: Channel Done<br>`[2*N_CH-1:N_CH]`: Configuration Error |
 
-#### Interrupt Status Bit Mapping (`irq_status`, `irq_enable`, `irq_eoi`)
-
-| Bit Range | Event Meaning | Description |
-| :---: | :--- | :--- |
-| `[N_CH-1:0]` | **Channel Done** | Bit `i` is set when Channel `i` finishes One-shot (`1` period) or Burst (`REPEAT` periods) generation. |
-| `[2*N_CH-1:N_CH]` | **Configuration Error** | Bit `N_CH + i` is set when `cmd_apply` is issued for Channel `i` with an invalid Pending Configuration. |
+> **Note:** For `irq_status`, `irq_enable`, and `irq_eoi` (`2*N_CH` bits):
+> - Bits `[N_CH-1:0]` (`k = i`): **Channel Done** event for Channel `i`.
+> - Bits `[2*N_CH-1:N_CH]` (`k = N_CH + i`): **Configuration Error** event for Channel `i`.
 
 ### 2.7 PWM Output & Status Interface
 
@@ -131,7 +121,9 @@ Parameters define the hardware structure at IP instantiation time and do not cha
 | `ch_running` | Output | `N_CH` | Bit `i` is `1` when Channel `i` is actively generating PWM waveforms. |
 | `ch_update_pending` | Output | `N_CH` | Bit `i` is `1` when Channel `i` has an accepted `cmd_apply` request waiting for the current Period Boundary to take effect. |
 
-### 2.8 Signal Timing & Behavior Rules
+---
+
+## 3. Signal Timing & Behavior Rules
 
 | Signal Group | Protocol Behavior |
 | :--- | :--- |
@@ -145,11 +137,11 @@ Parameters define the hardware structure at IP instantiation time and do not cha
 
 ---
 
-## 3. Register Description
+## 4. Register Description
 
 `PWM_CORE` maintains internal per-channel configuration registers (**Pending** and **Active/Shadow** banks), per-channel runtime counters, and global status/interrupt registers. When integrated with an external bus wrapper, these registers map directly to the configuration, command, and status ports.
 
-### 3.1 Internal Register Summary Table (Per Channel `i = 0 .. N_CH-1` & Global)
+### 4.1 Internal Register Summary Table (Per Channel `i = 0 .. N_CH-1` & Global)
 
 | Register Group / Name | Acronym | Width | Access | Reset Value | Description |
 | :--- | :--- | :---: | :---: | :---: | :--- |
@@ -174,7 +166,7 @@ Parameters define the hardware structure at IP instantiation time and do not cha
 | Channel Status Flags | `CH_STAT` | `3*N_CH` | RO (`ch_*`) | `0` | `{ch_update_pending, ch_running, ch_ready}` |
 | Interrupt Status Register | `IRQ_STAT` | `2*N_CH` | Sticky / EOI | `0` | `{cfg_err_status[N_CH-1:0], ch_done_status[N_CH-1:0]}` |
 
-### 3.2 `PEND_CTRL[i]` & `ACT_CTRL[i]` — Channel Control Fields
+### 4.2 `PEND_CTRL[i]` & `ACT_CTRL[i]` — Channel Control Fields
 
 | Bits | Field Name | Access | Reset | Description |
 | :---: | :--- | :---: | :---: | :--- |
@@ -183,37 +175,37 @@ Parameters define the hardware structure at IP instantiation time and do not cha
 | `[2]` | `POLARITY` | RW | `1'b0` | Output polarity (`0`: Active-high, `1`: Active-low). |
 | `[1:0]` | `MODE` | RW | `2'b00` | Operating mode (`2'b00`: Continuous, `2'b01`: One-shot, `2'b10`: Burst, `2'b11`: Invalid/Reserved). |
 
-### 3.3 `PEND_PERIOD[i]` / `ACT_PERIOD[i]` — Period Registers
+### 4.3 `PEND_PERIOD[i]` / `ACT_PERIOD[i]` — Period Registers
 
 | Bits | Field Name | Access | Reset | Description |
 | :---: | :--- | :---: | :---: | :--- |
 | `[CNT_W-1:0]` | `PERIOD` | RW / Shadow | `0` | Number of prescaled timer ticks in one PWM period. Must satisfy `PERIOD > 0`. |
 
-### 3.4 `PEND_WIDTH[i]` / `ACT_WIDTH[i]` — Pulse Width Registers
+### 4.4 `PEND_WIDTH[i]` / `ACT_WIDTH[i]` — Pulse Width Registers
 
 | Bits | Field Name | Access | Reset | Description |
 | :---: | :--- | :---: | :---: | :--- |
 | `[CNT_W-1:0]` | `WIDTH` | RW / Shadow | `0` | Number of prescaled timer ticks the PWM output is Active per period. Must satisfy `WIDTH <= PERIOD`. |
 
-### 3.5 `PEND_PHASE[i]` / `ACT_PHASE[i]` — Phase Delay Registers
+### 4.5 `PEND_PHASE[i]` / `ACT_PHASE[i]` — Phase Delay Registers
 
 | Bits | Field Name | Access | Reset | Description |
 | :---: | :--- | :---: | :---: | :--- |
 | `[CNT_W-1:0]` | `PHASE` | RW / Shadow | `0` | Number of prescaled timer ticks from period start (`0`) before the Active pulse begins. Must satisfy `PHASE + WIDTH <= PERIOD`. |
 
-### 3.6 `PEND_DIV[i]` / `ACT_DIV[i]` — Clock Divider Registers
+### 4.6 `PEND_DIV[i]` / `ACT_DIV[i]` — Clock Divider Registers
 
 | Bits | Field Name | Access | Reset | Description |
 | :---: | :--- | :---: | :---: | :--- |
 | `[CNT_W-1:0]` | `DIV` | RW / Shadow | `0` | Clock division factor. Timer tick frequency is $f_{\text{tick}} = f_{\text{clk}} / (\text{DIV} + 1)$. |
 
-### 3.7 `PEND_REPEAT[i]` / `ACT_REPEAT[i]` — Burst Repeat Registers
+### 4.7 `PEND_REPEAT[i]` / `ACT_REPEAT[i]` — Burst Repeat Registers
 
 | Bits | Field Name | Access | Reset | Description |
 | :---: | :--- | :---: | :---: | :--- |
 | `[CNT_W-1:0]` | `REPEAT` | RW / Shadow | `0` | Number of PWM periods to output in Burst Mode (`MODE == 2'b10`). |
 
-### 3.8 `IRQ_STAT` — Sticky Interrupt Status Register
+### 4.8 `IRQ_STAT` — Sticky Interrupt Status Register
 
 | Bits | Field Name | Access | Reset | Description |
 | :---: | :--- | :---: | :---: | :--- |
@@ -222,21 +214,21 @@ Parameters define the hardware structure at IP instantiation time and do not cha
 
 ---
 
-## 4. Functional Description
+## 5. Functional Description
 
-### 4.1 FSM (Master Overview of All Sub-FSMs)
+### 5.1 FSM (Master Overview of All Sub-FSMs)
 The master state machine combines all states from the five functional sub-FSMs of `PWM_CORE` into a single unified state diagram. Every state in the master diagram belongs to one of the five functional groups defined below.
 
 ![PWM Controller Master FSM](../assets/fsm_png/FSM.png)
 
-#### 4.1.1 Command & Synchronous Start/Stop Control States
+#### 5.1.1 Command & Synchronous Start/Stop Control States
 - **`ST_IDLE`**: Initial state after reset (`rst_n == 0`); the channel is unconfigured (`ch_ready[i] = 0`, `ch_running[i] = 0`) and `pwm_out[i]` is driven to `0`.
 - **`ST_CH_READY`**: Channel holds a valid Active Configuration (`ch_ready[i] = 1`, `ch_running[i] = 0`) and drives `pwm_out[i] = ACT_CTRL[i].IDLE_LEVEL` while waiting for a command.
 - **`ST_CMD_PRIO_EVAL`**: Evaluates rising-edge commands (`cmd_start`, `cmd_stop`) qualified by `cmd_ch_mask[i]`. Enforces `cmd_stop` priority over `cmd_start` if both occur simultaneously.
 - **`ST_SYNC_START`**: Synchronously initializes prescaler and period counters across all masked ready channels on the same rising `clk` edge (`ch_running[i] = 1`, `ch_ready[i] = 0`).
 - **`ST_FORCE_STOP`**: Immediately stops PWM generation on `cmd_stop` or mode completion, resets runtime counters, drives `pwm_out[i]` to `ACT_CTRL[i].IDLE_LEVEL`, and returns to `ST_CH_READY`.
 
-#### 4.1.2 Configuration Validation & Shadow Update States
+#### 5.1.2 Configuration Validation & Shadow Update States
 - **`ST_PEND_LATCH`**: Latches `cfg_period`, `cfg_width`, `cfg_phase`, `cfg_div`, `cfg_mode`, `cfg_repeat`, `cfg_polarity`, and `cfg_idle_level` into the Pending Configuration bank of channel `cfg_ch_id` when `cfg_we == 1`.
 - **`ST_APPLY_REQ`**: Triggered by a rising edge on `cmd_apply` with `cmd_ch_mask[i] == 1` to begin validating the channel's Pending Configuration.
 - **`ST_RULE_CHECK`**: Verifies hardware constraints (`PERIOD > 0`, `WIDTH <= PERIOD`, `PHASE + WIDTH <= PERIOD`). Branches to `ST_CFG_ERR` if invalid, or to `ST_CH_STATE_CHK` if valid.
@@ -245,7 +237,7 @@ The master state machine combines all states from the five functional sub-FSMs o
 - **`ST_WAIT_BOUNDARY`**: Asserts `ch_update_pending[i] = 1` when `cmd_apply` is accepted while `ch_running[i] == 1`, holding the update until the current period finishes.
 - **`ST_ACT_LOAD_SYNC`**: Atomically transfers the validated Pending Configuration into the Active Configuration at `period_boundary` and clears `ch_update_pending[i] = 0`.
 
-#### 4.1.3 Operation Mode & Repeat Control States
+#### 5.1.3 Operation Mode & Repeat Control States
 - **`ST_MODE_DECIDE`**: Branches execution based on `ACT_CTRL[i].MODE`: Continuous (`2'b00`), One-shot (`2'b01`), or Burst (`2'b10`).
 - **`ST_CONT_RUN`**: Configures the channel to repeat PWM periods indefinitely until `cmd_stop`.
 - **`ST_ONESHOT_RUN`**: Configures the channel to generate exactly one PWM period before transitioning to `ST_MODE_DONE`.
@@ -253,7 +245,7 @@ The master state machine combines all states from the five functional sub-FSMs o
 - **`ST_BURST_RUN`**: Executes active PWM periods in Burst Mode and increments `REPEAT_CNT[i]` at each period boundary.
 - **`ST_REPEAT_CHK`**: Compares `REPEAT_CNT[i]` against `ACT_REPEAT[i]`; loops back to `ST_BURST_RUN` while `rep_cnt < repeat`, or transitions to `ST_MODE_DONE` when `rep_cnt == repeat`.
 
-#### 4.1.4 Waveform & Timer Engine States
+#### 5.1.4 Waveform & Timer Engine States
 - **`ST_TMR_INIT`**: Initializes `PSC_CNT[i] = 0` and `PERIOD_CNT[i] = 0` when the channel starts running.
 - **`ST_PSC_COUNT`**: Increments `PSC_CNT[i]` on each `clk` cycle while `psc_cnt < div`. When `PSC_CNT[i] == ACT_DIV[i]`, wraps `PSC_CNT[i]` to `0`, asserts `tick_en`, and advances to `ST_WIN_EVAL`.
 - **`ST_WIN_EVAL`**: Compares `PERIOD_CNT[i]` against `ACT_PHASE[i]` and `ACT_PHASE[i] + ACT_WIDTH[i]` to determine the waveform phase region.
@@ -263,7 +255,7 @@ The master state machine combines all states from the five functional sub-FSMs o
 - **`ST_PERIOD_INC`**: Increments `PERIOD_CNT[i]` on each `tick_en` while `cnt < period - 1` and loops back to `ST_PSC_COUNT`.
 - **`ST_PERIOD_WRAP`**: Wraps `PERIOD_CNT[i]` to `0` when `cnt == period - 1` and generates the `period_boundary` trigger for shadow updates and mode/repeat evaluation.
 
-#### 4.1.5 Sticky Interrupt & EOI Controller States
+#### 5.1.5 Sticky Interrupt & EOI Controller States
 - **`ST_CFG_ERR`**: Latches a Configuration Error event (`cfg_err_evt[i]`) for bit `N_CH + i` when an invalid configuration is rejected on `cmd_apply`.
 - **`ST_MODE_DONE`**: Latches a Channel Done event (`ch_done_evt[i]`) for bit `i` when One-shot or Burst execution finishes its required period(s).
 - **`ST_STATUS_STICKY`**: Sets and holds `irq_status[k] = 1`.
@@ -275,7 +267,7 @@ The master state machine combines all states from the five functional sub-FSMs o
 
 ---
 
-### 4.2 Function 1: Configuration Validation & Shadow Update (`config_shadow_fsm`)
+### 5.2 Function 1: Configuration Validation & Shadow Update (`config_shadow_fsm`)
 This sub-FSM manages level-based writes (`cfg_we`) into the Pending Configuration bank, hardware rule checking upon `cmd_apply`, immediate Active loading when `IDLE`, and glitch-free Period Boundary shadow loading when `RUNNING` (`FR05`).
 
 ![Configuration Validation & Shadow Update FSM](../assets/fsm_png/config_shadow_fsm.png)
@@ -288,7 +280,7 @@ This sub-FSM manages level-based writes (`cfg_we`) into the Pending Configuratio
 
 ---
 
-### 4.3 Function 2: Command & Synchronous Start/Stop Control (`cmd_sync_ctrl_fsm`)
+### 5.3 Function 2: Command & Synchronous Start/Stop Control (`cmd_sync_ctrl_fsm`)
 This sub-FSM detects rising edges on `cmd_start` and `cmd_stop`, enforces `STOP` priority over `START` when both occur simultaneously, and synchronously starts or stops all channels selected by `cmd_ch_mask` (`FR04`).
 
 ![Command & Synchronous Start/Stop FSM](../assets/fsm_png/cmd_sync_ctrl_fsm.png)
@@ -299,7 +291,7 @@ This sub-FSM detects rising edges on `cmd_start` and `cmd_stop`, enforces `STOP`
 
 ---
 
-### 4.4 Function 3: PWM Waveform & Timer Engine (`waveform_timer_fsm`)
+### 5.4 Function 3: PWM Waveform & Timer Engine (`waveform_timer_fsm`)
 This sub-FSM implements the per-channel Prescaler (`DIV`), Period Tick Counter (`PERIOD`), Phase Delay comparator (`PHASE`), Pulse Width comparator (`WIDTH`), and Polarity inversion (`FR01`, `FR02`).
 
 ![Waveform & Timer Engine FSM](../assets/fsm_png/waveform_timer_fsm.png)
@@ -312,7 +304,7 @@ This sub-FSM implements the per-channel Prescaler (`DIV`), Period Tick Counter (
 
 ---
 
-### 4.5 Function 4: Operation Mode & Repeat Control (`mode_repeat_fsm`)
+### 5.5 Function 4: Operation Mode & Repeat Control (`mode_repeat_fsm`)
 This sub-FSM controls Continuous (`2'b00`), One-shot (`2'b01`), and Burst (`2'b10`) execution across PWM period boundaries (`FR03`).
 
 ![Operation Mode & Repeat Control FSM](../assets/fsm_png/mode_repeat_fsm.png)
@@ -325,7 +317,7 @@ This sub-FSM controls Continuous (`2'b00`), One-shot (`2'b01`), and Burst (`2'b1
 
 ---
 
-### 4.6 Function 5: Sticky Interrupt & EOI Controller (`irq_ctrl_fsm`)
+### 5.6 Function 5: Sticky Interrupt & EOI Controller (`irq_ctrl_fsm`)
 This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration Error` (`irq_status[2*N_CH-1:N_CH]`) events, applies `irq_enable`, and clears sticky bits via `irq_eoi` with hardware set priority (`FR06`).
 
 ![Sticky Interrupt & EOI Controller FSM](../assets/fsm_png/irq_ctrl_fsm.png)
@@ -338,9 +330,9 @@ This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration 
 
 ---
 
-### 4.7 Software Programming Model & Examples
+### 5.7 Software Programming Model & Examples
 
-#### 4.7.1 General Operation Sequence
+#### 5.7.1 General Operation Sequence
 1. **Configure:** Select target channel via `cfg_ch_id`, drive `cfg_*` parameters, and assert `cfg_we = 1` for one `clk` cycle.
 2. **Apply:** Set `cmd_ch_mask` for target channel(s) and generate a rising edge on `cmd_apply`.
 3. **Verify Ready:** Check `ch_ready[i] == 1` (and ensure no `Configuration Error` in `irq_status[2*N_CH-1:N_CH]`).
@@ -349,7 +341,7 @@ This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration 
 6. **Stop:** Set `cmd_ch_mask` and generate a rising edge on `cmd_stop` to halt channel(s) and return `pwm_out` to `cfg_idle_level`.
 7. **Interrupt Handling:** Read `irq_status`, service the event, and pulse the corresponding bit(s) in `irq_eoi` for one `clk` cycle.
 
-#### 4.7.2 Multi-Application Configuration Table (`clk = 120 MHz`, `DIV = 0`)
+#### 5.7.2 Multi-Application Configuration Table (`clk = 120 MHz`, `DIV = 0`)
 
 | Parameter | Camera (`CH0–CH3`) | DC Motor (`CH4`) | Servo (`CH5`) | LED (`CH6`) |
 | :--- | :---: | :---: | :---: | :---: |
@@ -359,7 +351,7 @@ This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration 
 | **`PHASE`** | `0` | `0` | `0` | `0` |
 | **`MODE`** | Continuous (`00`) | Continuous (`00`) | Continuous (`00`) | Continuous (`00`) |
 
-### 4.8 Design Constraints Summary
+### 5.8 Design Constraints Summary
 - `PERIOD > 0`, `WIDTH <= PERIOD`, and `PHASE + WIDTH <= PERIOD`.
 - Invalid configurations must be rejected upon `cmd_apply` and flagged in `irq_status[2*N_CH-1:N_CH]`.
 - `cmd_start` is only accepted when the target channel holds a valid Active Configuration.
@@ -368,7 +360,7 @@ This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration 
 
 ---
 
-## 5. History
+## 6. History
 
 | Version | Date | Author | Description of Changes |
 | :---: | :---: | :--- | :--- |
