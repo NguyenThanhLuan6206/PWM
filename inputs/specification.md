@@ -139,78 +139,379 @@ Parameters define the hardware structure at IP instantiation time and do not cha
 
 ## 4. Register Description
 
-`PWM_CORE` maintains internal per-channel configuration registers (**Pending** and **Active/Shadow** banks), per-channel runtime counters, and global status/interrupt registers. When integrated with an external bus wrapper, these registers map directly to the configuration, command, and status ports.
+### 4.1 Register Summary
 
-### 4.1 Internal Register Summary Table (Per Channel `i = 0 .. N_CH-1` & Global)
+| Offset | Name | Description |
+| :---: | :--- | :--- |
+| `0x0000` | `PEND_CTRL[i]` | Pending Control Register |
+| `0x0004` | `PEND_PERIOD[i]` | Pending Period Register |
+| `0x0008` | `PEND_WIDTH[i]` | Pending Width Register |
+| `0x000C` | `PEND_PHASE[i]` | Pending Phase Register |
+| `0x0010` | `PEND_DIV[i]` | Pending Divider Register |
+| `0x0014` | `PEND_REPEAT[i]` | Pending Repeat Register |
+| `0x0018` | `ACT_CTRL[i]` | Active Control Register |
+| `0x001C` | `ACT_PERIOD[i]` | Active Period Register |
+| `0x0020` | `ACT_WIDTH[i]` | Active Width Register |
+| `0x0024` | `ACT_PHASE[i]` | Active Phase Register |
+| `0x0028` | `ACT_DIV[i]` | Active Divider Register |
+| `0x002C` | `ACT_REPEAT[i]` | Active Repeat Register |
+| `0x0030` | `PSC_CNT[i]` | Prescaler Counter Register |
+| `0x0034` | `PERIOD_CNT[i]` | Period Tick Counter Register |
+| `0x0038` | `REPEAT_CNT[i]` | Burst Repeat Counter Register |
+| `0x003C` | `CH_STAT` | Channel Status Register |
+| `0x0040` | `IRQ_STAT` | Interrupt Status Register |
 
-| Register Group / Name | Acronym | Width | Access | Reset Value | Description |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **Pending Configuration Bank (Per Channel `i`)** | | | | | |
-| Pending Period Register | `PEND_PERIOD[i]` | `CNT_W` | RW (`cfg_we`) | `0` | Buffered period value written via `cfg_period` |
-| Pending Width Register | `PEND_WIDTH[i]` | `CNT_W` | RW (`cfg_we`) | `0` | Buffered active width value written via `cfg_width` |
-| Pending Phase Register | `PEND_PHASE[i]` | `CNT_W` | RW (`cfg_we`) | `0` | Buffered phase delay value written via `cfg_phase` |
-| Pending Divider Register | `PEND_DIV[i]` | `CNT_W` | RW (`cfg_we`) | `0` | Buffered clock divider value written via `cfg_div` |
-| Pending Repeat Register | `PEND_REPEAT[i]` | `CNT_W` | RW (`cfg_we`) | `0` | Buffered burst repeat count written via `cfg_repeat` |
-| Pending Control Register | `PEND_CTRL[i]` | `4` | RW (`cfg_we`) | `4'h0` | Buffered `{idle_level, polarity, mode[1:0]}` |
-| **Active (Shadow) Configuration Bank (Per Channel `i`)** | | | | | |
-| Active Period Register | `ACT_PERIOD[i]` | `CNT_W` | Shadow | `0` | Working period value loaded on `cmd_apply` |
-| Active Width Register | `ACT_WIDTH[i]` | `CNT_W` | Shadow | `0` | Working pulse width value loaded on `cmd_apply` |
-| Active Phase Register | `ACT_PHASE[i]` | `CNT_W` | Shadow | `0` | Working phase offset loaded on `cmd_apply` |
-| Active Divider Register | `ACT_DIV[i]` | `CNT_W` | Shadow | `0` | Working clock divider loaded on `cmd_apply` |
-| Active Repeat Register | `ACT_REPEAT[i]` | `CNT_W` | Shadow | `0` | Working burst repeat count loaded on `cmd_apply` |
-| Active Control Register | `ACT_CTRL[i]` | `5` | Shadow | `5'h0` | Working `{cfg_valid, idle_level, polarity, mode[1:0]}` |
-| **Runtime Counters & Status Registers** | | | | | |
-| Prescaler Counter | `PSC_CNT[i]` | `CNT_W` | Internal RO | `0` | Per-channel clock divider counter (`0 .. ACT_DIV[i]`) |
-| Period Tick Counter | `PERIOD_CNT[i]` | `CNT_W` | Internal RO | `0` | Per-channel PWM period tick counter (`0 .. ACT_PERIOD[i]-1`) |
-| Burst Repeat Counter | `REPEAT_CNT[i]` | `CNT_W` | Internal RO | `0` | Completed period counter in Burst Mode |
-| Channel Status Flags | `CH_STAT` | `3*N_CH` | RO (`ch_*`) | `0` | `{ch_update_pending, ch_running, ch_ready}` |
-| Interrupt Status Register | `IRQ_STAT` | `2*N_CH` | Sticky / EOI | `0` | `{cfg_err_status[N_CH-1:0], ch_done_status[N_CH-1:0]}` |
+### 4.2 Pending Control Register (`PEND_CTRL[i]`)
 
-### 4.2 `PEND_CTRL[i]` & `ACT_CTRL[i]` — Channel Control Fields
+**Offset address:** `0x0000`  
+**Reset value:** `0x0000_0000`
 
-| Bits | Field Name | Access | Reset | Description |
-| :---: | :--- | :---: | :---: | :--- |
-| `[4]` | `CFG_VALID` | Internal | `1'b0` | (`ACT_CTRL` only) Set to `1` when a valid configuration has been applied to Channel `i`. |
-| `[3]` | `IDLE_LEVEL` | RW | `1'b0` | Output logic level on `pwm_out[i]` when Channel `i` is not running (`cfg_idle_level`). |
-| `[2]` | `POLARITY` | RW | `1'b0` | Output polarity (`0`: Active-high, `1`: Active-low). |
-| `[1:0]` | `MODE` | RW | `2'b00` | Operating mode (`2'b00`: Continuous, `2'b01`: One-shot, `2'b10`: Burst, `2'b11`: Invalid/Reserved). |
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                  Reserved                                   |
++-----------------------------------------------------------------------------+
+  15                ...                4        3           2        1     0
++-----------------------------------------+------------+----------+-----------+
+|                Reserved                 | IDLE_LEVEL | POLARITY | MODE[1:0] |
++-----------------------------------------+------------+----------+-----------+
+```
 
-### 4.3 `PEND_PERIOD[i]` / `ACT_PERIOD[i]` — Period Registers
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:4` | `Reserved` | RO | `28'b0` | Reserved. Must be kept at reset value (`0`). |
+| `3` | `IDLE_LEVEL` | RW | `1'b0` | **Pending Idle Output Level:**<br>`0`: Drive `pwm_out[i]` Low (`0`) when channel is idle/stopped.<br>`1`: Drive `pwm_out[i]` High (`1`) when channel is idle/stopped. |
+| `2` | `POLARITY` | RW | `1'b0` | **Pending Output Polarity:**<br>`0`: Active-high output.<br>`1`: Active-low output. |
+| `1:0` | `MODE[1:0]` | RW | `2'b0` | **Pending Operation Mode Select:**<br>`00`: Continuous Mode<br>`01`: One-shot Mode<br>`10`: Burst Mode<br>`11`: Reserved / Invalid |
 
-| Bits | Field Name | Access | Reset | Description |
-| :---: | :--- | :---: | :---: | :--- |
-| `[CNT_W-1:0]` | `PERIOD` | RW / Shadow | `0` | Number of prescaled timer ticks in one PWM period. Must satisfy `PERIOD > 0`. |
+### 4.3 Pending Period Register (`PEND_PERIOD[i]`)
 
-### 4.4 `PEND_WIDTH[i]` / `ACT_WIDTH[i]` — Pulse Width Registers
+**Offset address:** `0x0004`  
+**Reset value:** `0x0000_0000`
 
-| Bits | Field Name | Access | Reset | Description |
-| :---: | :--- | :---: | :---: | :--- |
-| `[CNT_W-1:0]` | `WIDTH` | RW / Shadow | `0` | Number of prescaled timer ticks the PWM output is Active per period. Must satisfy `WIDTH <= PERIOD`. |
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                PERIOD[31:16]                                |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                 PERIOD[15:0]                                |
++-----------------------------------------------------------------------------+
+```
 
-### 4.5 `PEND_PHASE[i]` / `ACT_PHASE[i]` — Phase Delay Registers
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `PERIOD[31:0]` | RW | `32'b0` | **Pending PWM Period:** Buffered number of prescaled timer ticks in one PWM period written via `cfg_period`. Must satisfy `PERIOD > 0` upon `cmd_apply`. |
 
-| Bits | Field Name | Access | Reset | Description |
-| :---: | :--- | :---: | :---: | :--- |
-| `[CNT_W-1:0]` | `PHASE` | RW / Shadow | `0` | Number of prescaled timer ticks from period start (`0`) before the Active pulse begins. Must satisfy `PHASE + WIDTH <= PERIOD`. |
+### 4.4 Pending Width Register (`PEND_WIDTH[i]`)
 
-### 4.6 `PEND_DIV[i]` / `ACT_DIV[i]` — Clock Divider Registers
+**Offset address:** `0x0008`  
+**Reset value:** `0x0000_0000`
 
-| Bits | Field Name | Access | Reset | Description |
-| :---: | :--- | :---: | :---: | :--- |
-| `[CNT_W-1:0]` | `DIV` | RW / Shadow | `0` | Clock division factor. Timer tick frequency is $f_{\text{tick}} = f_{\text{clk}} / (\text{DIV} + 1)$. |
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                 WIDTH[31:16]                                |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                 WIDTH[15:0]                                 |
++-----------------------------------------------------------------------------+
+```
 
-### 4.7 `PEND_REPEAT[i]` / `ACT_REPEAT[i]` — Burst Repeat Registers
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `WIDTH[31:0]` | RW | `32'b0` | **Pending Active Pulse Width:** Buffered number of prescaled timer ticks the PWM output remains Active per period written via `cfg_width`. Must satisfy `WIDTH <= PERIOD` upon `cmd_apply`. |
 
-| Bits | Field Name | Access | Reset | Description |
-| :---: | :--- | :---: | :---: | :--- |
-| `[CNT_W-1:0]` | `REPEAT` | RW / Shadow | `0` | Number of PWM periods to output in Burst Mode (`MODE == 2'b10`). |
+### 4.5 Pending Phase Register (`PEND_PHASE[i]`)
 
-### 4.8 `IRQ_STAT` — Sticky Interrupt Status Register
+**Offset address:** `0x000C`  
+**Reset value:** `0x0000_0000`
 
-| Bits | Field Name | Access | Reset | Description |
-| :---: | :--- | :---: | :---: | :--- |
-| `[2*N_CH-1:N_CH]` | `CFG_ERR` | RO / EOI-Clear | `0` | Bit `N_CH + i` is set to `1` when `cmd_apply` targets Channel `i` with an invalid configuration. Cleared when `irq_eoi[N_CH + i] == 1`. |
-| `[N_CH-1:0]` | `CH_DONE` | RO / EOI-Clear | `0` | Bit `i` is set to `1` when Channel `i` completes One-shot or Burst operation. Cleared when `irq_eoi[i] == 1`. |
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                 PHASE[31:16]                                |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                 PHASE[15:0]                                 |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `PHASE[31:0]` | RW | `32'b0` | **Pending Phase Delay:** Buffered number of prescaled timer ticks from period start (`0`) before the Active pulse begins, written via `cfg_phase`. Must satisfy `PHASE + WIDTH <= PERIOD` upon `cmd_apply`. |
+
+### 4.6 Pending Divider Register (`PEND_DIV[i]`)
+
+**Offset address:** `0x0010`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                  DIV[31:16]                                 |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                  DIV[15:0]                                  |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `DIV[31:0]` | RW | `32'b0` | **Pending Clock Prescaler Divider:** Buffered clock division factor written via `cfg_div`. Divides `clk` by `DIV + 1` ($f_{\text{tick}} = f_{\text{clk}} / (\text{DIV} + 1)$). |
+
+### 4.7 Pending Repeat Register (`PEND_REPEAT[i]`)
+
+**Offset address:** `0x0014`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                REPEAT[31:16]                                |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                 REPEAT[15:0]                                |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `REPEAT[31:0]` | RW | `32'b0` | **Pending Burst Repeat Count:** Buffered number of PWM periods to generate in Burst Mode (`MODE == 2'b10`), written via `cfg_repeat`. |
+
+### 4.8 Active Control Register (`ACT_CTRL[i]`)
+
+**Offset address:** `0x0018`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                  Reserved                                   |
++-----------------------------------------------------------------------------+
+  15          ...          5       4           3           2           1     0
++----------------------------+-----------+------------+----------+------------+
+|          Reserved          | CFG_VALID | IDLE_LEVEL | POLARITY | MODE[1:0]  |
++----------------------------+-----------+------------+----------+------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:5` | `Reserved` | RO | `27'b0` | Reserved. Must be kept at reset value (`0`). |
+| `4` | `CFG_VALID` | RO | `1'b0` | **Configuration Valid Flag:**<br>`0`: Channel does not hold a valid active configuration.<br>`1`: Valid configuration has been applied to Channel `i` via `cmd_apply`. |
+| `3` | `IDLE_LEVEL` | RO | `1'b0` | **Active Idle Output Level (Shadow):**<br>`0`: Drive `pwm_out[i]` Low (`0`) when channel is idle/stopped.<br>`1`: Drive `pwm_out[i]` High (`1`) when channel is idle/stopped. |
+| `2` | `POLARITY` | RO | `1'b0` | **Active Output Polarity (Shadow):**<br>`0`: Active-high output.<br>`1`: Active-low output. |
+| `1:0` | `MODE[1:0]` | RO | `2'b0` | **Active Operation Mode (Shadow):**<br>`00`: Continuous Mode<br>`01`: One-shot Mode<br>`10`: Burst Mode<br>`11`: Reserved / Invalid |
+
+### 4.9 Active Period Register (`ACT_PERIOD[i]`)
+
+**Offset address:** `0x001C`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                PERIOD[31:16]                                |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                 PERIOD[15:0]                                |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `PERIOD[31:0]` | RO | `32'b0` | **Active PWM Period (Shadow):** Working number of prescaled timer ticks in one PWM period loaded from `PEND_PERIOD[i]` upon `cmd_apply`. |
+
+### 4.10 Active Width Register (`ACT_WIDTH[i]`)
+
+**Offset address:** `0x0020`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                 WIDTH[31:16]                                |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                 WIDTH[15:0]                                 |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `WIDTH[31:0]` | RO | `32'b0` | **Active Pulse Width (Shadow):** Working number of prescaled timer ticks the PWM output stays Active per period loaded from `PEND_WIDTH[i]` upon `cmd_apply`. |
+
+### 4.11 Active Phase Register (`ACT_PHASE[i]`)
+
+**Offset address:** `0x0024`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                 PHASE[31:16]                                |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                 PHASE[15:0]                                 |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `PHASE[31:0]` | RO | `32'b0` | **Active Phase Delay (Shadow):** Working phase offset in prescaled timer ticks loaded from `PEND_PHASE[i]` upon `cmd_apply`. |
+
+### 4.12 Active Divider Register (`ACT_DIV[i]`)
+
+**Offset address:** `0x0028`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                  DIV[31:16]                                 |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                  DIV[15:0]                                  |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `DIV[31:0]` | RO | `32'b0` | **Active Clock Prescaler Divider (Shadow):** Working clock division factor loaded from `PEND_DIV[i]` upon `cmd_apply` ($f_{\text{tick}} = f_{\text{clk}} / (\text{DIV} + 1)$). |
+
+### 4.13 Active Repeat Register (`ACT_REPEAT[i]`)
+
+**Offset address:** `0x002C`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                REPEAT[31:16]                                |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                 REPEAT[15:0]                                |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `REPEAT[31:0]` | RO | `32'b0` | **Active Burst Repeat Count (Shadow):** Working number of PWM periods to generate in Burst Mode loaded from `PEND_REPEAT[i]` upon `cmd_apply`. |
+
+### 4.14 Prescaler Counter Register (`PSC_CNT[i]`)
+
+**Offset address:** `0x0030`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                PSC_CNT[31:16]                               |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                                PSC_CNT[15:0]                                |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `PSC_CNT[31:0]` | RO | `32'b0` | **Prescaler Counter:** Runtime clock divider counter for Channel `i` counting from `0` up to `ACT_DIV[i]`. Wraps to `0` and generates `tick_en` when `PSC_CNT[i] == ACT_DIV[i]`. |
+
+### 4.15 Period Tick Counter Register (`PERIOD_CNT[i]`)
+
+**Offset address:** `0x0034`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                              PERIOD_CNT[31:16]                              |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                               PERIOD_CNT[15:0]                              |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `PERIOD_CNT[31:0]` | RO | `32'b0` | **Period Tick Counter:** Runtime PWM period tick counter for Channel `i` counting from `0` up to `ACT_PERIOD[i] - 1` on each `tick_en`. |
+
+### 4.16 Burst Repeat Counter Register (`REPEAT_CNT[i]`)
+
+**Offset address:** `0x0038`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                              REPEAT_CNT[31:16]                              |
++-----------------------------------------------------------------------------+
+  15                                  ...                                   0
++-----------------------------------------------------------------------------+
+|                               REPEAT_CNT[15:0]                              |
++-----------------------------------------------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:0` | `REPEAT_CNT[31:0]` | RO | `32'b0` | **Burst Repeat Counter:** Runtime counter tracking the number of completed PWM periods for Channel `i` in Burst Mode (`0` to `ACT_REPEAT[i]`). |
+
+### 4.17 Channel Status Register (`CH_STAT`)
+
+**Offset address:** `0x003C`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31             ...             24   23               ...               16
++-----------------------------------+-----------------------------------------+
+|             Reserved              |         CH_UPDATE_PENDING[7:0]          |
++-----------------------------------+-----------------------------------------+
+  15             ...              8    7                ...                0
++-----------------------------------+-----------------------------------------+
+|          CH_RUNNING[7:0]          |              CH_READY[7:0]              |
++-----------------------------------+-----------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:24` | `Reserved` | RO | `8'b0` | Reserved. Must be kept at reset value (`0`). |
+| `23:16` | `CH_UPDATE_PENDING[7:0]` | RO | `8'b0` | **Channel Update Pending Flags (`[3*N_CH-1:2*N_CH]`):**<br>`0`: No pending shadow update waiting on Channel `i`.<br>`1`: Channel `i` has an accepted `cmd_apply` waiting for the next Period Boundary. |
+| `15:8` | `CH_RUNNING[7:0]` | RO | `8'b0` | **Channel Running Flags (`[2*N_CH-1:N_CH]`):**<br>`0`: Channel `i` is idle/stopped.<br>`1`: Channel `i` is actively generating PWM waveforms. |
+| `7:0` | `CH_READY[7:0]` | RO | `8'b0` | **Channel Ready Flags (`[N_CH-1:0]`):**<br>`0`: Channel `i` is unconfigured or currently running.<br>`1`: Channel `i` holds a valid Active Configuration, is `IDLE`, and is ready for `cmd_start`. |
+
+### 4.18 Interrupt Status Register (`IRQ_STAT`)
+
+**Offset address:** `0x0040`  
+**Reset value:** `0x0000_0000`
+
+```text
+  31                                  ...                                  16
++-----------------------------------------------------------------------------+
+|                                  Reserved                                   |
++-----------------------------------------------------------------------------+
+  15             ...              8    7                ...                0
++-----------------------------------+-----------------------------------------+
+|            CFG_ERR[7:0]           |               CH_DONE[7:0]              |
++-----------------------------------+-----------------------------------------+
+```
+
+| Bits | Name | Access | Default | Description |
+| :---: | :---: | :---: | :---: | :--- |
+| `31:16` | `Reserved` | RO | `16'b0` | Reserved. Must be kept at reset value (`0`). |
+| `15:8` | `CFG_ERR[7:0]` | RO | `8'b0` | **Configuration Error Sticky Flags (`[2*N_CH-1:N_CH]`):**<br>`0`: No configuration error pending on Channel `i`.<br>`1`: Invalid Pending Configuration rejected on `cmd_apply` for Channel `i`. Cleared via `irq_eoi[N_CH + i]`. |
+| `7:0` | `CH_DONE[7:0]` | RO | `8'b0` | **Channel Done Sticky Flags (`[N_CH-1:0]`):**<br>`0`: Channel `i` has not completed One-shot/Burst operation.<br>`1`: Channel `i` completed One-shot (`1` period) or Burst (`REPEAT` periods) generation. Cleared via `irq_eoi[i]`. |
 
 ---
 
