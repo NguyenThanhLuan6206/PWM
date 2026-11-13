@@ -53,7 +53,7 @@ Key PWM timing definitions:
 ### 1.3 Block Diagram
 The top-level block diagram of `PWM_CORE` is shown below:
 
-![PWM Top-Level Block Diagram](../assets/diagrams/block_diagram.png)
+![PWM Top-Level Block Diagram](../assets/module_submodule_png/block_diagram.png)
 
 ---
 
@@ -227,7 +227,7 @@ Parameters define the hardware structure at IP instantiation time and do not cha
 ### 4.1 FSM (Master Overview of All Sub-FSMs)
 The master state machine combines all states from the five functional sub-FSMs of `PWM_CORE` into a single unified state diagram. Every state in the master diagram belongs to one of the five functional groups defined below.
 
-![PWM Controller Master FSM](../assets/diagrams/FSM.png)
+![PWM Controller Master FSM](../assets/fsm_png/FSM.png)
 
 #### 4.1.1 Command & Synchronous Start/Stop Control States
 - **`ST_IDLE`**: Initial state after reset (`rst_n == 0`); the channel is unconfigured (`ch_ready[i] = 0`, `ch_running[i] = 0`) and `pwm_out[i]` is driven to `0`.
@@ -278,11 +278,11 @@ The master state machine combines all states from the five functional sub-FSMs o
 ### 4.2 Function 1: Configuration Validation & Shadow Update (`config_shadow_fsm`)
 This sub-FSM manages level-based writes (`cfg_we`) into the Pending Configuration bank, hardware rule checking upon `cmd_apply`, immediate Active loading when `IDLE`, and glitch-free Period Boundary shadow loading when `RUNNING` (`FR05`).
 
-![Configuration Validation & Shadow Update FSM](../assets/diagrams/config_shadow_fsm.png)
+![Configuration Validation & Shadow Update FSM](../assets/fsm_png/config_shadow_fsm.png)
 
 #### Signal Sequence Waveform (WaveDrom)
 
-![Configuration Validation & Shadow Update FSM](../assets/diagrams/config_shadow_timing.png)
+![Configuration Validation & Shadow Update FSM](../assets/waveform_png/config_shadow_timing.png)
 
 
 
@@ -291,22 +291,22 @@ This sub-FSM manages level-based writes (`cfg_we`) into the Pending Configuratio
 ### 4.3 Function 2: Command & Synchronous Start/Stop Control (`cmd_sync_ctrl_fsm`)
 This sub-FSM detects rising edges on `cmd_start` and `cmd_stop`, enforces `STOP` priority over `START` when both occur simultaneously, and synchronously starts or stops all channels selected by `cmd_ch_mask` (`FR04`).
 
-![Command & Synchronous Start/Stop FSM](../assets/diagrams/cmd_sync_ctrl_fsm.png)
+![Command & Synchronous Start/Stop FSM](../assets/fsm_png/cmd_sync_ctrl_fsm.png)
 
 #### Signal Sequence Waveform (WaveDrom)
 
-![Command & Synchronous Start/Stop timing](../assets/diagrams/cmd_sync_ctrl_timing.png)
+![Command & Synchronous Start/Stop timing](../assets/waveform_png/cmd_sync_ctrl_timing.png)
 
 ---
 
 ### 4.4 Function 3: PWM Waveform & Timer Engine (`waveform_timer_fsm`)
 This sub-FSM implements the per-channel Prescaler (`DIV`), Period Tick Counter (`PERIOD`), Phase Delay comparator (`PHASE`), Pulse Width comparator (`WIDTH`), and Polarity inversion (`FR01`, `FR02`).
 
-![Waveform & Timer Engine FSM](../assets/diagrams/waveform_timer_fsm.png)
+![Waveform & Timer Engine FSM](../assets/fsm_png/waveform_timer_fsm.png)
 
 #### Signal Sequence Waveform (WaveDrom)
 
-![PWM Waveform & Timer Engine timing](../assets/diagrams/waveform_timer_timing.png)
+![PWM Waveform & Timer Engine timing](../assets/waveform_png/waveform_timer_timing.png)
 
 
 
@@ -315,11 +315,11 @@ This sub-FSM implements the per-channel Prescaler (`DIV`), Period Tick Counter (
 ### 4.5 Function 4: Operation Mode & Repeat Control (`mode_repeat_fsm`)
 This sub-FSM controls Continuous (`2'b00`), One-shot (`2'b01`), and Burst (`2'b10`) execution across PWM period boundaries (`FR03`).
 
-![Operation Mode & Repeat Control FSM](../assets/diagrams/mode_repeat_fsm.png)
+![Operation Mode & Repeat Control FSM](../assets/fsm_png/mode_repeat_fsm.png)
 
 #### Signal Sequence Waveform (WaveDrom)
 
-![Operation Mode & Repeat Control FSM](../assets/diagrams/mode_repeat_timing.png)
+![Operation Mode & Repeat Control FSM](../assets/waveform_png/mode_repeat_timing.png)
 
 
 
@@ -328,11 +328,11 @@ This sub-FSM controls Continuous (`2'b00`), One-shot (`2'b01`), and Burst (`2'b1
 ### 4.6 Function 5: Sticky Interrupt & EOI Controller (`irq_ctrl_fsm`)
 This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration Error` (`irq_status[2*N_CH-1:N_CH]`) events, applies `irq_enable`, and clears sticky bits via `irq_eoi` with hardware set priority (`FR06`).
 
-![Sticky Interrupt & EOI Controller FSM](../assets/diagrams/irq_ctrl_fsm.png)
+![Sticky Interrupt & EOI Controller FSM](../assets/fsm_png/irq_ctrl_fsm.png)
 
 #### Signal Sequence Waveform (WaveDrom)
 
-![Sticky Interrupt & EOI Controller FSM](../assets/diagrams/irq_ctrl_timing.png)
+![Sticky Interrupt & EOI Controller FSM](../assets/waveform_png/irq_ctrl_timing.png)
 
 
 
@@ -374,5 +374,4 @@ This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration 
 | :---: | :---: | :--- | :--- |
 | `v1.0` | 2026-11-10 | Luan Nguyen | Initial Version |
 | `v1.1` | 2026-11-10 | Luan Nguyen | Add feauture: Overview, Block Diagram, FSM, Register Table, Register Description, Interface IO Table|
-
----
+| `v1.2` | 2026-11-14 | Tran Truong | Add feauture: Waveform Table, Waveform Description, Timing Diagram |
