@@ -667,4 +667,5 @@ This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration 
 | :---: | :---: | :--- | :--- |
 | `v1.0` | 2026-11-10 | Luan Nguyen | Initial Version |
 | `v1.1` | 2026-11-10 | Luan Nguyen | Add feauture: Overview, Block Diagram, FSM, Register Table, Register Description, Interface IO Table|
-| `v1.2` | 2026-11-14 | Tran Truong | Add feauture: Waveform Table, Waveform Description, Timing Diagram |
+| `v1.2` | 2026-11-13 | Tran Truong | Add feauture: Waveform Table, Waveform Description, Timing Diagram |
+| `v1.3` | 2026-11-13 | Tran Truong | Fixing: Register Description & IO PORT List |
