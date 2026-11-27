@@ -8,7 +8,7 @@ An automated, stage-gated hardware design repository that converts visual circui
 
 Instead of generating RTL directly from raw prompts—which can lead to ambiguity and design bugs—this repository uses a **stage-gated pipeline (Stage 00 to Stage 07)**. Each stage reads artifacts from the previous directory, performs a focused transformation or verification step, and writes structured outputs (JSON, Markdown reports, or SystemVerilog) into its corresponding stage directory.
 
-![Codex Skills Workflow Overview](assets/workflow_overview.png)
+![Codex Skills Workflow Overview](assets/workflow_png/workflow_overview.png)
 
 ```text
 [00: inputs/] ──► 01_intake ──► 02_extract ──► 03_design_ir ──► 04_reconcile ──► 05_generate_rtl ──► 06_verify ──► 07_deliver
