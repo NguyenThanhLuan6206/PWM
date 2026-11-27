@@ -53,7 +53,7 @@ Key PWM timing definitions:
 ### 1.3 Block Diagram
 The top-level block diagram of `PWM_CORE` is shown below:
 
-![PWM Top-Level Block Diagram](../assets/module_submodule_png/block_diagram.png)
+![PWM Top-Level Block Diagram](../assets/module_submodule_png/PWM_Core_Top_Level.png)
 
 ---
 
@@ -661,7 +661,88 @@ This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration 
 
 ---
 
-## 6. History
+## 6. Submodule Architecture & Specification
+
+### 6.1 Submodule 1: PWM Array Top (`PWM_Core Top Level`)
+The top-level hardware architecture of `PWM_CORE` partitions the design into modular blocks interconnecting with the `PWM Channel Array` (`Channel 0` to `Channel N_CH-1`):
+
+![PWM Core Top-Level Architecture](../assets/module_submodule_png/PWM_Channel.png)
+
+---
+
+### 6.2 Submodule 2: Command Controller (`Command_Controller`)
+
+#### 6.2.1 Functional Overview
+The **Command Controller** processes external command inputs (`cmd_apply`, `cmd_start`, `cmd_stop`) and the channel selection bitmask (`cmd_ch_mask[N_CH-1:0]`) to generate synchronous, single-cycle per-channel command pulses (`apply_pulse`, `start_pulse`, `stop_pulse`) for the `PWM Channel Array`.
+
+Key hardware responsibilities:
+1. **Synchronous Rising-Edge Detection (`0 -> 1`):** Samples `cmd_apply`, `cmd_start`, and `cmd_stop` on each rising edge of `clk`. Holding a command signal `HIGH` across multiple clock cycles produces only a single `1`-clock-cycle pulse on the `0 -> 1` transition.
+2. **Deterministic Stop-over-Start Priority:** Enforces `cmd_stop` priority over `cmd_start`. If both `cmd_start` and `cmd_stop` exhibit a rising edge on the same `clk` cycle, the start pulse is suppressed (`start_valid = start_edge & ~stop_edge`) and only `stop_pulse` is asserted.
+3. **Multi-Channel Bitmask Qualification:** Replicates each 1-bit command edge across `N_CH` bits and performs a bitwise `AND` with `cmd_ch_mask[N_CH-1:0]` so all masked channels receive their command pulse simultaneously on the same clock cycle.
+
+![Command Controller Architecture](../assets/module_submodule_png/Command_Controller.png)
+
+#### 6.2.2 Parameters & IO Interface
+
+| Signal / Parameter | Direction | Width | Description |
+| :--- | :---: | :---: | :--- |
+| `N_CH` | Parameter | — | Number of PWM channels (default `8`). |
+| `clk` | Input | `1` | System clock signal. |
+| `rst_n` | Input | `1` | Active-low reset signal. |
+| `cmd_apply` | Input | `1` | Rising-edge triggered configuration apply command (`Pending` $\rightarrow$ `Active`). |
+| `cmd_start` | Input | `1` | Rising-edge triggered channel start command. |
+| `cmd_stop` | Input | `1` | Rising-edge triggered channel stop command. |
+| `cmd_ch_mask` | Input | `N_CH` | Channel target bitmask (`Bit i = 1`: target Channel `i`, `Bit i = 0`: ignore Channel `i`). |
+| `apply_pulse` | Output | `N_CH` | Per-channel 1-cycle configuration apply trigger pulse vector (`apply_pulse[N_CH-1:0]`). |
+| `start_pulse` | Output | `N_CH` | Per-channel 1-cycle start trigger pulse vector (`start_pulse[N_CH-1:0]`). |
+| `stop_pulse` | Output | `N_CH` | Per-channel 1-cycle stop trigger pulse vector (`stop_pulse[N_CH-1:0]`). |
+
+#### 6.2.3 Internal Architecture & Hardware Logic
+1. **Delayed Input Registers (1-Bit D Flip-Flops):**
+   - On `!rst_n`: `cmd_apply_d <= 1'b0`, `cmd_start_d <= 1'b0`, `cmd_stop_d <= 1'b0`.
+   - On `posedge clk`: `cmd_apply_d <= cmd_apply`, `cmd_start_d <= cmd_start`, `cmd_stop_d <= cmd_stop`.
+2. **Rising-Edge Detectors:**
+   - `apply_edge = cmd_apply & ~cmd_apply_d`
+   - `start_edge = cmd_start & ~cmd_start_d`
+   - `stop_edge  = cmd_stop  & ~cmd_stop_d`
+3. **Priority Gating & Channel Mask Distribution:**
+   - `apply_pulse[N_CH-1:0] = {N_CH{apply_edge}} & cmd_ch_mask[N_CH-1:0]`
+   - `start_pulse[N_CH-1:0] = {N_CH{start_edge & ~stop_edge}} & cmd_ch_mask[N_CH-1:0]`
+   - `stop_pulse[N_CH-1:0]  = {N_CH{stop_edge}} & cmd_ch_mask[N_CH-1:0]`
+
+---
+
+### 6.3 Submodule 3: Status Aggregation (`Status_Aggregation`)
+
+#### 6.3.1 Functional Overview
+The **Status Aggregation** block collects the per-channel real-time status flags (`ready[i]`, `running[i]`, `update_pending[i]`) from all `N_CH` channels in the `PWM Channel Array` and aggregates them into the top-level `N_CH`-bit status output vectors (`ch_ready`, `ch_running`, `ch_update_pending`).
+
+Key hardware responsibilities:
+- **Zero-Latency Combinational Aggregation:** Purely combinational bus concatenation without registers (`clk` or `rst_n`), ensuring top-level status outputs reflect internal channel state transitions on the exact same clock edge.
+
+![Status Aggregation Architecture](../assets/module_submodule_png/Status_Aggregation.png)
+
+#### 6.3.2 Parameters & IO Interface
+
+| Signal / Parameter | Direction | Width | Description |
+| :--- | :---: | :---: | :--- |
+| `N_CH` | Parameter | — | Number of PWM channels (default `8`). |
+| `ready` | Input | `N_CH` | Per-channel ready status inputs (`ready[N_CH-1:0]`) from `PWM Channel Array`. |
+| `running` | Input | `N_CH` | Per-channel running status inputs (`running[N_CH-1:0]`) from `PWM Channel Array`. |
+| `update_pending` | Input | `N_CH` | Per-channel shadow update pending inputs (`update_pending[N_CH-1:0]`) from `PWM Channel Array`. |
+| `ch_ready` | Output | `N_CH` | Top-level aggregated Channel Ready status output vector (`ch_ready[N_CH-1:0]`). |
+| `ch_running` | Output | `N_CH` | Top-level aggregated Channel Running status output vector (`ch_running[N_CH-1:0]`). |
+| `ch_update_pending` | Output | `N_CH` | Top-level aggregated Channel Update Pending status output vector (`ch_update_pending[N_CH-1:0]`). |
+
+#### 6.3.3 Internal Architecture & Hardware Logic
+For each channel index `i` (`0` to `N_CH-1`), the block maps channel status bit `i` directly to bit `i` of the corresponding top-level status bus:
+- `ch_ready[N_CH-1:0]          = ready[N_CH-1:0]`
+- `ch_running[N_CH-1:0]        = running[N_CH-1:0]`
+- `ch_update_pending[N_CH-1:0] = update_pending[N_CH-1:0]`
+
+---
+
+## 7. History
 
 | Version | Date | Author | Description of Changes |
 | :---: | :---: | :--- | :--- |
@@ -669,3 +750,4 @@ This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration 
 | `v1.1` | 2026-11-10 | Luan Nguyen | Add feauture: Overview, Block Diagram, FSM, Register Table, Register Description, Interface IO Table|
 | `v1.2` | 2026-11-13 | Tran Truong | Add feauture: Waveform Table, Waveform Description, Timing Diagram |
 | `v1.3` | 2026-11-13 | Tran Truong | Fixing: Register Description & IO PORT List |
+| `v1.4` | 2026-11-27 | Luan Nguyen | Add Submodule Specification: PWM Array Top, Command Controller, and Status Aggregation |
