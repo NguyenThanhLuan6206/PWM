@@ -1,0 +1,248 @@
+# Stage 00 Pipeline Execution Configuration — PWM_CORE & VCU118 SoC
+schema_version: "1.1"
+
+project:
+  name: "PWM_CORE"
+  description: "Multi-Channel Pulse Width Modulation (PWM) Generator IP Core with Shadow Configuration and Synchronous Command Control"
+  version: "1.4.0"
+  target_fpga:
+    vendor: "AMD/Xilinx"
+    family: "Virtex UltraScale+"
+    board: "VCU118"
+    part: "XCVU9P-L2FLGA2104E"
+    vivado_part: "xcvu9p-flga2104-2L-e"
+  reference_standards:
+    - "IEEE Std 1800-2012 (SystemVerilog)"
+    - "AMD/Xilinx UG949 (Ch. 3: Design Creation with RTL, Ch. 5: Design Implementation)"
+    - "AMD/Xilinx UG901 (Ch. 2, 3, 5, 9, 10: Vivado Design Suite Synthesis & RTL Linter)"
+
+paths:
+  inputs_dir: "inputs"
+  manifest: "inputs/input_manifest.md"
+  specification: "inputs/specification.md"
+  coding_rules: "inputs/rtl_coding_rules.md"
+  master_drawio: "inputs/PWM.drawio"
+  drawio_sheets:
+    architecture:
+      block_diagram: "inputs/block_diagram.xml"
+      top_level: "inputs/PWM_core_top_level.xml"
+      command_controller: "inputs/Command_Controller.xml"
+      channel_internal: "inputs/PWM_channel_internal.xml"
+      status_aggregation: "inputs/Status_Aggregation.xml"
+    fsm:
+      master_fsm: "inputs/fsm.xml"
+      cmd_sync_ctrl: "inputs/cmd_sync_ctrl_fsm.xml"
+      config_shadow: "inputs/config_shadow_fsm.xml"
+      waveform_timer: "inputs/waveform_timer_fsm.xml"
+      mode_repeat: "inputs/mode_repeat_fsm.xml"
+      irq_ctrl: "inputs/irq_ctrl_fsm.xml"
+  stages:
+    stage_01_intake: "01_intake"
+    stage_02_extract: "02_extract"
+    stage_03_design_ir: "03_design_ir"
+    stage_04_reconcile: "04_reconcile"
+    stage_05_generate_rtl: "05_generate_rtl"
+    stage_06_verify: "06_verify"
+    stage_07_deliver: "07_deliver"
+
+design:
+  top_module: "pwm_core"
+  language: "SystemVerilog"
+  standard: "IEEE 1800-2012"
+  file_extension: ".sv"
+  module_prefix: "pwm_"
+  parameters:
+    N_CH:
+      type: "int"
+      default: 8
+      description: "Number of independent PWM channels instantiated in the IP"
+    CNT_W:
+      type: "int"
+      default: 32
+      description: "Bit-width of timer counters and timing configuration signals"
+    CH_ID_W:
+      type: "int"
+      default: 3
+      expression: "(N_CH > 1) ? $clog2(N_CH) : 1"
+      description: "Bit-width required to select a channel, guarded for N_CH = 1 (RULE-19)"
+  hierarchy:
+    top: "pwm_core"
+    submodules:
+      - name: "pwm_config_decoder"
+        file: "pwm_config_decoder.sv"
+        role: "Decodes cfg_ch_id and cfg_we into one-hot per-channel write enables (cfg_write_sel) with non-power-of-two range check"
+        source_sheet: "inputs/PWM_core_top_level.xml"
+        rules: ["RULE-01", "RULE-06", "RULE-07", "RULE-08", "RULE-15", "RULE-19", "RULE-24", "RULE-25", "RULE-35"]
+      - name: "pwm_command_controller"
+        file: "pwm_command_controller.sv"
+        role: "Detects rising edges on cmd_apply/cmd_start/cmd_stop, enforces stop-over-start priority, and qualifies pulses with cmd_ch_mask"
+        source_sheet: "inputs/Command_Controller.xml"
+        rules: ["RULE-01", "RULE-03", "RULE-06", "RULE-07", "RULE-08", "RULE-09", "RULE-10", "RULE-11", "RULE-15", "RULE-24", "RULE-27", "RULE-35"]
+      - name: "pwm_channel"
+        file: "pwm_channel.sv"
+        instances: "N_CH"
+        role: "Per-channel pending/active shadow registers, configuration validator, prescaler, period counter, phase/width comparator, and mode/repeat controller"
+        source_sheet: "inputs/PWM_channel_internal.xml"
+        rules: ["RULE-01", "RULE-03", "RULE-04", "RULE-06", "RULE-07", "RULE-08", "RULE-09", "RULE-10", "RULE-11", "RULE-12", "RULE-13", "RULE-14", "RULE-15", "RULE-17", "RULE-18", "RULE-20", "RULE-24", "RULE-25", "RULE-26", "RULE-27", "RULE-33", "RULE-34", "RULE-35"]
+      - name: "pwm_status_aggregation"
+        file: "pwm_status_aggregation.sv"
+        role: "Zero-latency combinational aggregation of per-channel ready, running, and update_pending flags"
+        source_sheet: "inputs/Status_Aggregation.xml"
+        rules: ["RULE-01", "RULE-05", "RULE-06", "RULE-07", "RULE-08", "RULE-24", "RULE-25", "RULE-35"]
+      - name: "pwm_interrupt_controller"
+        file: "pwm_interrupt_controller.sv"
+        role: "Sticky interrupt status registers for Channel Done and Configuration Error events with irq_enable masking and new-event-priority irq_eoi clear"
+        source_sheet: "inputs/PWM_core_top_level.xml"
+        rules: ["RULE-01", "RULE-03", "RULE-06", "RULE-07", "RULE-08", "RULE-09", "RULE-10", "RULE-11", "RULE-15", "RULE-24", "RULE-27", "RULE-35"]
+
+clock_and_reset:
+  clock:
+    name: "clk"
+    direction: "input"
+    width: 1
+    active_edge: "posedge"
+    single_clock_domain: true
+    global_buffer_type: "BUFG"                      # RULE-27, RULE-32: Global clock trees only, no cascaded BUFGs
+    forbid_divided_or_gated_fabric_clocks: true     # RULE-27: tick_enable must be used strictly as synchronous CE
+  reset:
+    name: "rst_n"
+    direction: "input"
+    width: 1
+    active_polarity: "low"
+    type: "synchronous"                             # RULE-10: always_ff @(posedge clk) with if (!rst_n)
+    reset_all_pwm_core_regs_to_zero: true           # RULE-09: Runtime reset-on-the-fly for all PWM_CORE control, config & counter regs
+    priority_over_clock_enable: true                # RULE-12: if (!rst_n) must wrap the outermost condition (FDRE SR > CE)
+    separate_global_reset_from_local_clear: true    # RULE-13: Outer if (!rst_n), inner else if (local_clear)
+    min_assertion_cycles: 2                         # RULE-28: Synchronized reset bridge holding rst_n = 0 for >= 2 clk cycles
+
+coding_rules:
+  rules_file: "inputs/rtl_coding_rules.md"
+  rules_version: "2.0"
+  total_rules: 35
+
+  # Section 1: RTL Design Hierarchy & IP Rules (RULE-01 .. RULE-05)
+  hierarchy_and_ip:
+    one_module_per_file: true                       # RULE-01
+    purely_structural_top_level: true               # RULE-02
+    register_module_boundaries: true                # RULE-03: FDRE outputs or <= 1 LUT6 boundary depth
+    max_boundary_lut_levels: 1                      # RULE-03
+    prefer_behavioral_inference_over_primitives: true # RULE-04
+    synthesizable_constructs_only: true             # RULE-05
+
+  # Section 2: Naming, Data Types & Width-Safe Literals (RULE-06 .. RULE-08)
+  naming_and_types:
+    module_prefix: "pwm_"                           # RULE-06
+    module_case: "lowercase_snake_case"             # RULE-06
+    signal_case: "lowercase_snake_case"             # RULE-06
+    active_low_suffix: "_n"                         # RULE-06
+    delayed_signal_suffix: "_d"                     # RULE-06
+    constant_and_state_case: "UPPER_SNAKE_CASE"     # RULE-06
+    port_and_net_type: "logic"                      # RULE-07: Forbid legacy reg and wire
+    require_width_safe_literals: true               # RULE-08: Use '0/'1 and sized literals (1'b0, 2'b00), forbid bare 0/1
+
+  # Section 3: Control Signals: Resets & Clock Enables (RULE-09 .. RULE-14)
+  control_signals:
+    forbid_async_reset: true                        # RULE-10
+    disallow_mixed_reset_in_always_ff: true         # RULE-11 (Vivado RESET-3)
+    reset_outermost_over_ce: true                   # RULE-12
+    forbid_mixed_set_and_reset_on_same_flop: true   # RULE-13: Single FDRE or FDSE behavior per register
+    infer_ce_on_wide_buses: true                    # RULE-14: 32-bit PEND_*, ACT_*, PSC_CNT, PERIOD_CNT, REPEAT_CNT
+    close_if_else_on_small_registers: true          # RULE-14: Avoid 1-bit low-fanout CE control sets
+    critical_enable_push_to_d_attr: "extract_enable = \"no\"" # RULE-14
+
+  # Section 4: CLB Logic, MUXes, Adders & Parameter Safety (RULE-15 .. RULE-19)
+  clb_and_arithmetic:
+    lut6_input_threshold_1_level: 6                 # RULE-15
+    use_intra_slice_muxf7_muxf8: true               # RULE-16: 8:1 and 16:1 channel muxing in 1 logic level
+    map_counters_and_comparators_to_carry8: true    # RULE-17
+    allow_ternary_carry8_adders: true               # RULE-17: A + B + C in single LUT6 + CARRY8 stage
+    overflow_safe_config_add: true                  # RULE-18: (CNT_W + 1)-bit zero-extended PHASE + WIDTH <= PERIOD
+    safe_clog2_guard_for_n_ch_1: true               # RULE-19: (N_CH > 1) ? $clog2(N_CH) : 1
+    out_of_range_ch_id_guard: true                  # RULE-19: int'(cfg_ch_id) < N_CH
+
+  # Section 5: Memory, Shift Register & DSP Coding Rules (RULE-20 .. RULE-23)
+  memory_srl_dsp:
+    channel_regs_ram_style: "registers"             # RULE-20: Parallel PEND_*/ACT_* banks mapped to CLB FDREs
+    soc_small_mem_ram_style: "distributed"          # RULE-20: < 2 Kb -> LUTRAM
+    soc_medium_mem_ram_style: "block"               # RULE-20: 2..36+ Kb -> RAMB18E2 / RAMB36E2
+    soc_large_mem_ram_style: "ultra"                # RULE-20: >= 288 Kb -> URAM288
+    require_bram_uram_output_pipeline_reg: true     # RULE-21: Mandatory DOA_REG / OREG stage
+    forbid_reset_on_srl_shift_registers: true       # RULE-22: Unlock SRL16E / SRLC32E with companion FDRE output
+    dsp48e2_internal_pipeline_stages: 3             # RULE-23: 18x27 multiplier with A/B, M, P synchronous registers
+
+  # Section 6: Sequential, Combinational & FSM Coding Style (RULE-24 .. RULE-26)
+  rtl_style_and_fsm:
+    sequential_block: "always_ff"                   # RULE-24: Non-blocking (<=) only
+    combinational_block: "always_comb"              # RULE-24: Blocking (=) only
+    single_driver_only: true                        # RULE-24
+    disallow_inferred_latches: true                 # RULE-25: No LDCE primitives
+    fsm_enum_explicit_logic_width: true             # RULE-26, RULE-33
+    fsm_encoding_attribute: "auto"                  # RULE-26
+    fsm_safe_state_attribute: "reset_state"         # RULE-34: (* fsm_safe_state = "reset_state" *)
+    srl_style_attribute: "srl_reg"                  # RULE-34: (* srl_style = "srl_reg" *)
+
+  # Section 7: Clocking & Clock Domain Crossing (RULE-27 .. RULE-28)
+  clocking_and_cdc:
+    single_bit_level_sync_stages: 2                 # RULE-28
+    async_reg_attribute: "TRUE"                     # RULE-28: (* ASYNC_REG = "TRUE" *)
+    pulse_cdc_scheme: "toggle_handshake_or_xpm"     # RULE-28
+    bus_cdc_scheme: "gray_code_or_xpm_fifo_async"   # RULE-28
+
+  # Section 8: Synthesis Attributes & Post-Synthesis QoR Rules (RULE-29 .. RULE-32)
+  synthesis_and_qor:
+    forbid_keep_dont_touch_in_production: true      # RULE-29: Never on BRAM output regs or 3-state boundaries
+    forbid_max_fanout_on_top_inputs: true           # RULE-30: Never combine MAX_FANOUT with DONT_TOUCH
+    eliminate_top5_timing_offenders: true           # RULE-31: Registered BRAM, SRL, DSP, low LUT depth, buffered fanout
+    forbid_cascaded_clock_buffers: true             # RULE-32
+    max_methodology_critical_warnings: 0            # RULE-32: 0 critical warnings (SYNTH-6, SYNTH-11, SYNTH-12, SYNTH-13)
+    min_qor_assessment_score: 4                     # RULE-32: report_qor_assessment >= 4
+
+  # Section 9: SystemVerilog Pitfalls & Vivado Built-In RTL Linter (RULE-33 .. RULE-35)
+  sv_pitfalls_and_linter:
+    forbid_unsized_integers_in_case_or_concat: true # RULE-33
+    require_automatic_functions: true               # RULE-33: function automatic
+    forbid_unit_scope_declarations: true            # RULE-33: Use package instead of $unit
+    forbid_case_equality_in_rtl: true               # RULE-33: Forbid === and !== (INFER-3)
+    forbid_mixed_blocking_nonblocking_on_vector: true # RULE-33 (ASSIGN-11)
+    vivado_lint_command: "synth_design -top pwm_core -part xcvu9p-flga2104-2L-e -lint" # RULE-35
+    mandatory_zero_violation_lint_checks:           # RULE-35
+      - "ASSIGN-1"   # Arithmetic overflow
+      - "ASSIGN-2"   # Operands have mixed signs
+      - "ASSIGN-3"   # Shifter overflow
+      - "ASSIGN-5"   # Signal bits not set
+      - "ASSIGN-6"   # Signal bits not used
+      - "ASSIGN-7"   # Multiple assignments in an array
+      - "ASSIGN-8"   # Comparison of arrays of different sizes
+      - "ASSIGN-9"   # IO bits not set
+      - "ASSIGN-10"  # IO bits not used
+      - "ASSIGN-11"  # Mixed blocking and non-blocking assignments
+      - "ASSIGN-12"  # Unconnected inputs on module instances
+      - "INFER-1"    # Inferred latch ([Synth 8-327])
+      - "INFER-2"    # Full case statement
+      - "INFER-3"    # Case equality detection (=== / !==)
+      - "INFER-4"    # Combinational loop detection
+      - "CLOCK-1"    # Module using both clock edges
+      - "RESET-1"    # Mixed asynchronous resets
+      - "RESET-2"    # Missing asynchronous resets
+      - "RESET-3"    # Enable contains synchronous reset
+      - "QOR-1"      # Arithmetic operators not mergeable
+
+reconcile:
+  strict_port_width_check: true
+  strict_signal_name_check: true
+  strict_reset_value_check: true
+  strict_fsm_transition_check: true
+  strict_coding_rule_check: true
+  halt_on_unresolved_conflicts: true
+  authority_order:
+    - "inputs/specification.md"
+    - "inputs/PWM.drawio"
+    - "inputs/rtl_coding_rules.md"
+
+deliver:
+  output_dir: "07_deliver/design_package"
+  bundle_structure:
+    rtl_dir: "rtl"
+    docs_dir: "docs"
+    reports_dir: "reports"
+    scripts_dir: "scripts"
