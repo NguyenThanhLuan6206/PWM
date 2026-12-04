@@ -1,0 +1,1328 @@
+{
+  "schema_version": "1.0",
+  "stage": "03_design_ir",
+  "artifact": "signal_list.json",
+  "generated_at": "2026-12-04T09:42:00.000Z",
+  "counts": {
+    "top_level_ports": 24,
+    "inter_module_nets": 9,
+    "internal_module_signals": 19,
+    "total": 52
+  },
+  "top_level_ports": [
+    {
+      "id": "SIG-TOP-01",
+      "name": "clk",
+      "category": "top_level_port",
+      "group": "clock_reset",
+      "direction": "input",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Single clock domain (posedge clk), synchronous active-low rst_n (>= 2 cycles)",
+      "description": "Clock signal.",
+      "traceability": {
+        "spec_section": "2.3",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-02",
+      "name": "rst_n",
+      "category": "top_level_port",
+      "group": "clock_reset",
+      "direction": "input",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Single clock domain (posedge clk), synchronous active-low rst_n (>= 2 cycles)",
+      "description": "Active low reset signal.",
+      "traceability": {
+        "spec_section": "2.3",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-03",
+      "name": "cfg_we",
+      "category": "top_level_port",
+      "group": "configuration",
+      "direction": "input",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Level-based: every posedge clk with cfg_we == 1 writes pending config of cfg_ch_id",
+      "description": "Configuration write enable signal.",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-04",
+      "name": "cfg_ch_id",
+      "category": "top_level_port",
+      "group": "configuration",
+      "direction": "input",
+      "width": "CH_ID_W",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous data: stable at posedge clk when cfg_we == 1",
+      "description": "Target channel ID to configure (0 to N_CH-1).",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-05",
+      "name": "cfg_period",
+      "category": "top_level_port",
+      "group": "configuration",
+      "direction": "input",
+      "width": "CNT_W",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous data: stable at posedge clk when cfg_we == 1",
+      "description": "PWM period in timer ticks.",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-06",
+      "name": "cfg_width",
+      "category": "top_level_port",
+      "group": "configuration",
+      "direction": "input",
+      "width": "CNT_W",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous data: stable at posedge clk when cfg_we == 1",
+      "description": "Active pulse width in timer ticks.",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-07",
+      "name": "cfg_phase",
+      "category": "top_level_port",
+      "group": "configuration",
+      "direction": "input",
+      "width": "CNT_W",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous data: stable at posedge clk when cfg_we == 1",
+      "description": "Phase delay in timer ticks.",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-08",
+      "name": "cfg_div",
+      "category": "top_level_port",
+      "group": "configuration",
+      "direction": "input",
+      "width": "CNT_W",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous data: stable at posedge clk when cfg_we == 1",
+      "description": "Clock prescaler divider (divides clk by cfg_div + 1).",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-09",
+      "name": "cfg_mode",
+      "category": "top_level_port",
+      "group": "configuration",
+      "direction": "input",
+      "width": "2",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous data: stable at posedge clk when cfg_we == 1",
+      "description": "Operation mode selection:; 00: Continuous; 01: One-shot; 10: Burst; 11: Reserved / Invalid",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-10",
+      "name": "cfg_repeat",
+      "category": "top_level_port",
+      "group": "configuration",
+      "direction": "input",
+      "width": "CNT_W",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous data: stable at posedge clk when cfg_we == 1",
+      "description": "Number of PWM periods in Burst Mode.",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-11",
+      "name": "cfg_polarity",
+      "category": "top_level_port",
+      "group": "configuration",
+      "direction": "input",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous data: stable at posedge clk when cfg_we == 1",
+      "description": "Output active polarity:; 0: Active-high; 1: Active-low",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-12",
+      "name": "cfg_idle_level",
+      "category": "top_level_port",
+      "group": "configuration",
+      "direction": "input",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous data: stable at posedge clk when cfg_we == 1",
+      "description": "Output level when channel is idle/stopped:; 0: Logic Low; 1: Logic High",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-13",
+      "name": "cmd_ch_mask",
+      "category": "top_level_port",
+      "group": "command",
+      "direction": "input",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous data: stable at posedge clk on command rising edge",
+      "description": "Channel selection bitmask:; Bit i = 1: Target Channel i; Bit i = 0: Ignore Channel i",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-14",
+      "name": "cmd_apply",
+      "category": "top_level_port",
+      "group": "command",
+      "direction": "input",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Rising-edge triggered (0 -> 1) sampled at posedge clk",
+      "description": "Configuration apply command (Pending → Active).",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-15",
+      "name": "cmd_start",
+      "category": "top_level_port",
+      "group": "command",
+      "direction": "input",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Rising-edge triggered (0 -> 1) sampled at posedge clk",
+      "description": "Channel start command.",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-16",
+      "name": "cmd_stop",
+      "category": "top_level_port",
+      "group": "command",
+      "direction": "input",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Rising-edge triggered (0 -> 1) sampled at posedge clk",
+      "description": "Channel stop command.",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-17",
+      "name": "irq_enable",
+      "category": "top_level_port",
+      "group": "interrupt",
+      "direction": "input",
+      "width": "2*N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Combinational interrupt mask vector",
+      "description": "Interrupt enable mask:; Bit k = 1: Enable interrupt k; Bit k = 0: Mask interrupt k",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-18",
+      "name": "irq_eoi",
+      "category": "top_level_port",
+      "group": "interrupt",
+      "direction": "input",
+      "width": "2*N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": null,
+      "owner_module": "pwm_core",
+      "timing_rule": "Synchronous clear mask: 1 clears bit unless simultaneous new hardware event occurs (event > EOI)",
+      "description": "End-of-Interrupt clear mask:; Bit k = 1: Clear irq_status[k]",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-19",
+      "name": "irq",
+      "category": "top_level_port",
+      "group": "interrupt",
+      "direction": "output",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": "'0",
+      "owner_module": "pwm_core",
+      "timing_rule": "Sticky pending level: |(irq_status & irq_enable)",
+      "description": "Global interrupt output:; 1: Enabled interrupt pending; 0: No active interrupt",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-20",
+      "name": "irq_status",
+      "category": "top_level_port",
+      "group": "interrupt",
+      "direction": "output",
+      "width": "2*N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": "'0",
+      "owner_module": "pwm_core",
+      "timing_rule": "Registered sticky status vector: [N_CH-1:0]=done, [2*N_CH-1:N_CH]=config_error",
+      "description": "Sticky interrupt status vector:; [N_CH-1:0]: Channel Done; [2*N_CH-1:N_CH]: Configuration Error",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-21",
+      "name": "pwm_out",
+      "category": "top_level_port",
+      "group": "pwm_output_status",
+      "direction": "output",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": "'0",
+      "owner_module": "pwm_core",
+      "timing_rule": "Registered/glitch-free PWM output per channel; driven to active_idle_level when idle/stopped",
+      "description": "Modulated PWM output signals for channels [N_CH-1:0].",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-22",
+      "name": "ch_ready",
+      "category": "top_level_port",
+      "group": "pwm_output_status",
+      "direction": "output",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": "'0",
+      "owner_module": "pwm_core",
+      "timing_rule": "Zero-latency combinational status level reflecting real-time channel state",
+      "description": "Bit i is 1 when Channel i holds a valid Active Configuration, is currently IDLE, and is ready to accept cmd_start.",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-23",
+      "name": "ch_running",
+      "category": "top_level_port",
+      "group": "pwm_output_status",
+      "direction": "output",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": "'0",
+      "owner_module": "pwm_core",
+      "timing_rule": "Zero-latency combinational status level reflecting real-time channel state",
+      "description": "Bit i is 1 when Channel i is actively generating PWM waveforms.",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-TOP-24",
+      "name": "ch_update_pending",
+      "category": "top_level_port",
+      "group": "pwm_output_status",
+      "direction": "output",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "reset_value": "'0",
+      "owner_module": "pwm_core",
+      "timing_rule": "Zero-latency combinational status level reflecting real-time channel state",
+      "description": "Bit i is 1 when Channel i has an accepted cmd_apply request waiting for the current Period Boundary to take effect.",
+      "traceability": {
+        "spec_section": "2.4",
+        "sheet_id": "SCH-01"
+      }
+    }
+  ],
+  "inter_module_nets": [
+    {
+      "id": "SIG-NET-01",
+      "name": "cfg_write_sel",
+      "category": "inter_module_net",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "driver": {
+        "module": "pwm_config_decoder",
+        "instance": "u_config_decoder",
+        "port": "cfg_write_sel"
+      },
+      "receivers": [
+        {
+          "module": "pwm_channel",
+          "instance": "gen_ch[i].u_pwm_channel",
+          "port": "cfg_write_sel",
+          "slice": "[i]"
+        }
+      ],
+      "timing_rule": "Combinational one-hot write-select pulse qualified by cfg_we && (int'(cfg_ch_id) < N_CH)",
+      "description": "One-hot per-channel write enable vector selecting which channel latches cfg_* into PEND_* registers.",
+      "traceability": {
+        "spec_section": "6.4",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-NET-02",
+      "name": "apply_pulse",
+      "category": "inter_module_net",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "driver": {
+        "module": "pwm_command_controller",
+        "instance": "u_command_controller",
+        "port": "apply_pulse"
+      },
+      "receivers": [
+        {
+          "module": "pwm_channel",
+          "instance": "gen_ch[i].u_pwm_channel",
+          "port": "apply_pulse",
+          "slice": "[i]"
+        }
+      ],
+      "timing_rule": "1-cycle synchronous pulse on rising edge of cmd_apply masked by cmd_ch_mask",
+      "description": "Per-channel synchronous apply command pulse triggering validation and pending-to-active update.",
+      "traceability": {
+        "spec_section": "6.2",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-NET-03",
+      "name": "start_pulse",
+      "category": "inter_module_net",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "driver": {
+        "module": "pwm_command_controller",
+        "instance": "u_command_controller",
+        "port": "start_pulse"
+      },
+      "receivers": [
+        {
+          "module": "pwm_channel",
+          "instance": "gen_ch[i].u_pwm_channel",
+          "port": "start_pulse",
+          "slice": "[i]"
+        }
+      ],
+      "timing_rule": "1-cycle synchronous pulse on rising edge of cmd_start masked by ~stop_edge & cmd_ch_mask (stop-over-start priority)",
+      "description": "Per-channel synchronous start command pulse gated against simultaneous cmd_stop.",
+      "traceability": {
+        "spec_section": "6.2",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-NET-04",
+      "name": "stop_pulse",
+      "category": "inter_module_net",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "driver": {
+        "module": "pwm_command_controller",
+        "instance": "u_command_controller",
+        "port": "stop_pulse"
+      },
+      "receivers": [
+        {
+          "module": "pwm_channel",
+          "instance": "gen_ch[i].u_pwm_channel",
+          "port": "stop_pulse",
+          "slice": "[i]"
+        }
+      ],
+      "timing_rule": "1-cycle synchronous pulse on rising edge of cmd_stop masked by cmd_ch_mask",
+      "description": "Per-channel synchronous stop command pulse forcing immediate channel stop and idle output.",
+      "traceability": {
+        "spec_section": "6.2",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-NET-05",
+      "name": "ready",
+      "category": "inter_module_net",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "driver": {
+        "module": "pwm_channel",
+        "instance": "gen_ch[i].u_pwm_channel",
+        "port": "ready",
+        "slice": "[i]"
+      },
+      "receivers": [
+        {
+          "module": "pwm_status_aggregation",
+          "instance": "u_status_aggregation",
+          "port": "ready"
+        }
+      ],
+      "timing_rule": "Level status from ACT_CTRL[i].ACTIVE_VALID",
+      "description": "Per-channel flag indicating a valid Active Configuration is loaded and channel is ready to start.",
+      "traceability": {
+        "spec_section": "6.1, 6.3",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-NET-06",
+      "name": "running",
+      "category": "inter_module_net",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "driver": {
+        "module": "pwm_channel",
+        "instance": "gen_ch[i].u_pwm_channel",
+        "port": "running",
+        "slice": "[i]"
+      },
+      "receivers": [
+        {
+          "module": "pwm_status_aggregation",
+          "instance": "u_status_aggregation",
+          "port": "running"
+        }
+      ],
+      "timing_rule": "Level status indicating active waveform generation",
+      "description": "Per-channel flag indicating channel is currently running.",
+      "traceability": {
+        "spec_section": "6.1, 6.3",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-NET-07",
+      "name": "update_pending",
+      "category": "inter_module_net",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "driver": {
+        "module": "pwm_channel",
+        "instance": "gen_ch[i].u_pwm_channel",
+        "port": "update_pending",
+        "slice": "[i]"
+      },
+      "receivers": [
+        {
+          "module": "pwm_status_aggregation",
+          "instance": "u_status_aggregation",
+          "port": "update_pending"
+        }
+      ],
+      "timing_rule": "Level status held while a validated shadow update awaits period boundary",
+      "description": "Per-channel flag indicating a validated Pending Configuration is queued for next period boundary.",
+      "traceability": {
+        "spec_section": "6.1, 6.3",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-NET-08",
+      "name": "done_event",
+      "category": "inter_module_net",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "driver": {
+        "module": "pwm_channel",
+        "instance": "gen_ch[i].u_pwm_channel",
+        "port": "done_event",
+        "slice": "[i]"
+      },
+      "receivers": [
+        {
+          "module": "pwm_interrupt_controller",
+          "instance": "u_interrupt_controller",
+          "port": "done_event"
+        }
+      ],
+      "timing_rule": "1-cycle synchronous event pulse on One-Shot or Burst completion",
+      "description": "Per-channel completion event pulse routed to irq_status[N_CH-1:0]. (Note: SCH-03 label typo \"done_even[i]\" flagged for Stage 04).",
+      "traceability": {
+        "spec_section": "6.1, 6.5",
+        "sheet_id": "SCH-01"
+      }
+    },
+    {
+      "id": "SIG-NET-09",
+      "name": "config_error_event",
+      "category": "inter_module_net",
+      "width": "N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "driver": {
+        "module": "pwm_channel",
+        "instance": "gen_ch[i].u_pwm_channel",
+        "port": "config_error_event",
+        "slice": "[i]"
+      },
+      "receivers": [
+        {
+          "module": "pwm_interrupt_controller",
+          "instance": "u_interrupt_controller",
+          "port": "config_error_event"
+        }
+      ],
+      "timing_rule": "1-cycle synchronous event pulse when apply_pulse[i] fails Configuration Validator checks",
+      "description": "Per-channel configuration error event pulse routed to irq_status[2*N_CH-1:N_CH].",
+      "traceability": {
+        "spec_section": "6.1, 6.5",
+        "sheet_id": "SCH-01"
+      }
+    }
+  ],
+  "internal_module_signals": [
+    {
+      "id": "SIG-INT-01",
+      "name": "id_valid",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_config_decoder",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Range check result: (int'(cfg_ch_id) < N_CH)",
+      "traceability": {
+        "spec_section": "6.4",
+        "sheet_id": "SCH-05"
+      }
+    },
+    {
+      "id": "SIG-INT-02",
+      "name": "decode_en",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_config_decoder",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Qualified write enable: cfg_we && id_valid",
+      "traceability": {
+        "spec_section": "6.4",
+        "sheet_id": "SCH-05"
+      }
+    },
+    {
+      "id": "SIG-INT-03",
+      "name": "cmd_apply_d",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_command_controller",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "1-cycle registered delay of cmd_apply for rising-edge detection (RULE-06 _d suffix)",
+      "traceability": {
+        "spec_section": "6.2",
+        "sheet_id": "SCH-02"
+      }
+    },
+    {
+      "id": "SIG-INT-04",
+      "name": "cmd_start_d",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_command_controller",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "1-cycle registered delay of cmd_start for rising-edge detection",
+      "traceability": {
+        "spec_section": "6.2",
+        "sheet_id": "SCH-02"
+      }
+    },
+    {
+      "id": "SIG-INT-05",
+      "name": "cmd_stop_d",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_command_controller",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "1-cycle registered delay of cmd_stop for rising-edge detection",
+      "traceability": {
+        "spec_section": "6.2",
+        "sheet_id": "SCH-02"
+      }
+    },
+    {
+      "id": "SIG-INT-06",
+      "name": "apply_edge",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_command_controller",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Rising-edge detect: cmd_apply & ~cmd_apply_d",
+      "traceability": {
+        "spec_section": "6.2",
+        "sheet_id": "SCH-02"
+      }
+    },
+    {
+      "id": "SIG-INT-07",
+      "name": "start_edge",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_command_controller",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Rising-edge detect: cmd_start & ~cmd_start_d",
+      "traceability": {
+        "spec_section": "6.2",
+        "sheet_id": "SCH-02"
+      }
+    },
+    {
+      "id": "SIG-INT-08",
+      "name": "stop_edge",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_command_controller",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Rising-edge detect: cmd_stop & ~cmd_stop_d",
+      "traceability": {
+        "spec_section": "6.2",
+        "sheet_id": "SCH-02"
+      }
+    },
+    {
+      "id": "SIG-INT-09",
+      "name": "start_gated",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_command_controller",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Priority-gated start edge: start_edge & ~stop_edge (stop-over-start priority)",
+      "traceability": {
+        "spec_section": "6.2",
+        "sheet_id": "SCH-02"
+      }
+    },
+    {
+      "id": "SIG-INT-10",
+      "name": "cfg_valid",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_channel",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Overflow-safe (CNT_W+1)-bit configuration legality flag from Configuration Validator (RULE-18)",
+      "traceability": {
+        "spec_section": "6.1",
+        "sheet_id": "SCH-03"
+      }
+    },
+    {
+      "id": "SIG-INT-11",
+      "name": "active_load",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_channel",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Shadow Apply Controller strobe loading Pending bank into Active bank (immediate if IDLE, at period_boundary if RUNNING)",
+      "traceability": {
+        "spec_section": "6.1",
+        "sheet_id": "SCH-03"
+      }
+    },
+    {
+      "id": "SIG-INT-12",
+      "name": "active_valid",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_channel",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Flag indicating Active Configuration bank holds a validated configuration (drives ready[i])",
+      "traceability": {
+        "spec_section": "6.1",
+        "sheet_id": "SCH-03"
+      }
+    },
+    {
+      "id": "SIG-INT-13",
+      "name": "start_accepted",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_channel",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Channel FSM strobe when start_pulse[i] is accepted with active_valid == 1",
+      "traceability": {
+        "spec_section": "6.1",
+        "sheet_id": "SCH-03"
+      }
+    },
+    {
+      "id": "SIG-INT-14",
+      "name": "tick_enable",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_channel",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Synchronous clock-enable pulse from Prescaler when psc_cnt == active_div (RULE-27: never used as fabric clock)",
+      "traceability": {
+        "spec_section": "6.1",
+        "sheet_id": "SCH-03"
+      }
+    },
+    {
+      "id": "SIG-INT-15",
+      "name": "period_boundary",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_channel",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "1-cycle strobe when tick_enable && (period_count == active_period - 1)",
+      "traceability": {
+        "spec_section": "6.1",
+        "sheet_id": "SCH-03"
+      }
+    },
+    {
+      "id": "SIG-INT-16",
+      "name": "pulse_active",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_channel",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Phase & Width Comparator output: (period_count >= active_phase) && (period_count < active_phase + active_width)",
+      "traceability": {
+        "spec_section": "6.1",
+        "sheet_id": "SCH-03"
+      }
+    },
+    {
+      "id": "SIG-INT-17",
+      "name": "sequence_done",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_channel",
+      "width": "1",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Mode Control & Repeat Counter completion strobe for One-Shot or Burst mode",
+      "traceability": {
+        "spec_section": "6.1",
+        "sheet_id": "SCH-03"
+      }
+    },
+    {
+      "id": "SIG-INT-18",
+      "name": "event_vector",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_interrupt_controller",
+      "width": "2*N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Concatenated event vector: {config_error_event[N_CH-1:0], done_event[N_CH-1:0]}",
+      "traceability": {
+        "spec_section": "6.5",
+        "sheet_id": "SCH-06"
+      }
+    },
+    {
+      "id": "SIG-INT-19",
+      "name": "masked_irq",
+      "category": "internal_module_signal",
+      "owner_module": "pwm_interrupt_controller",
+      "width": "2*N_CH",
+      "sv_type": "logic",
+      "clock_domain": "clk",
+      "description": "Enabled pending interrupts: irq_status & irq_enable",
+      "traceability": {
+        "spec_section": "6.5",
+        "sheet_id": "SCH-06"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "CONN-01",
+      "signal_id": "SIG-TOP-01",
+      "net": "clk",
+      "width": "1",
+      "from": "pwm_core.clk",
+      "to": [
+        "u_command_controller.clk",
+        "gen_ch[i].u_pwm_channel.clk",
+        "u_interrupt_controller.clk"
+      ],
+      "kind": "clock_fanout"
+    },
+    {
+      "id": "CONN-02",
+      "signal_id": "SIG-TOP-02",
+      "net": "rst_n",
+      "width": "1",
+      "from": "pwm_core.rst_n",
+      "to": [
+        "u_command_controller.rst_n",
+        "gen_ch[i].u_pwm_channel.rst_n",
+        "u_interrupt_controller.rst_n"
+      ],
+      "kind": "reset_fanout"
+    },
+    {
+      "id": "CONN-03",
+      "signal_id": "SIG-TOP-03",
+      "net": "cfg_we",
+      "width": "1",
+      "from": "pwm_core.cfg_we",
+      "to": [
+        "u_config_decoder.cfg_we"
+      ],
+      "kind": "top_to_sub"
+    },
+    {
+      "id": "CONN-04",
+      "signal_id": "SIG-TOP-04",
+      "net": "cfg_ch_id",
+      "width": "CH_ID_W",
+      "from": "pwm_core.cfg_ch_id",
+      "to": [
+        "u_config_decoder.cfg_ch_id"
+      ],
+      "kind": "top_to_sub"
+    },
+    {
+      "id": "CONN-05",
+      "signal_id": "SIG-NET-01",
+      "net": "cfg_write_sel",
+      "width": "N_CH",
+      "from": "u_config_decoder.cfg_write_sel",
+      "to": [
+        "gen_ch[i].u_pwm_channel.cfg_write_sel (bit [i])"
+      ],
+      "kind": "inter_module_slice"
+    },
+    {
+      "id": "CONN-06",
+      "signal_id": "SIG-TOP-05",
+      "net": "cfg_period",
+      "width": "CNT_W",
+      "from": "pwm_core.cfg_period",
+      "to": [
+        "gen_ch[i].u_pwm_channel.cfg_period"
+      ],
+      "kind": "top_broadcast"
+    },
+    {
+      "id": "CONN-07",
+      "signal_id": "SIG-TOP-06",
+      "net": "cfg_width",
+      "width": "CNT_W",
+      "from": "pwm_core.cfg_width",
+      "to": [
+        "gen_ch[i].u_pwm_channel.cfg_width"
+      ],
+      "kind": "top_broadcast"
+    },
+    {
+      "id": "CONN-08",
+      "signal_id": "SIG-TOP-07",
+      "net": "cfg_phase",
+      "width": "CNT_W",
+      "from": "pwm_core.cfg_phase",
+      "to": [
+        "gen_ch[i].u_pwm_channel.cfg_phase"
+      ],
+      "kind": "top_broadcast"
+    },
+    {
+      "id": "CONN-09",
+      "signal_id": "SIG-TOP-08",
+      "net": "cfg_div",
+      "width": "CNT_W",
+      "from": "pwm_core.cfg_div",
+      "to": [
+        "gen_ch[i].u_pwm_channel.cfg_div"
+      ],
+      "kind": "top_broadcast"
+    },
+    {
+      "id": "CONN-10",
+      "signal_id": "SIG-TOP-09",
+      "net": "cfg_mode",
+      "width": "2",
+      "from": "pwm_core.cfg_mode",
+      "to": [
+        "gen_ch[i].u_pwm_channel.cfg_mode"
+      ],
+      "kind": "top_broadcast"
+    },
+    {
+      "id": "CONN-11",
+      "signal_id": "SIG-TOP-10",
+      "net": "cfg_repeat",
+      "width": "CNT_W",
+      "from": "pwm_core.cfg_repeat",
+      "to": [
+        "gen_ch[i].u_pwm_channel.cfg_repeat"
+      ],
+      "kind": "top_broadcast"
+    },
+    {
+      "id": "CONN-12",
+      "signal_id": "SIG-TOP-11",
+      "net": "cfg_polarity",
+      "width": "1",
+      "from": "pwm_core.cfg_polarity",
+      "to": [
+        "gen_ch[i].u_pwm_channel.cfg_polarity"
+      ],
+      "kind": "top_broadcast"
+    },
+    {
+      "id": "CONN-13",
+      "signal_id": "SIG-TOP-12",
+      "net": "cfg_idle_level",
+      "width": "1",
+      "from": "pwm_core.cfg_idle_level",
+      "to": [
+        "gen_ch[i].u_pwm_channel.cfg_idle_level"
+      ],
+      "kind": "top_broadcast"
+    },
+    {
+      "id": "CONN-14",
+      "signal_id": "SIG-TOP-13",
+      "net": "cmd_ch_mask",
+      "width": "N_CH",
+      "from": "pwm_core.cmd_ch_mask",
+      "to": [
+        "u_command_controller.cmd_ch_mask"
+      ],
+      "kind": "top_to_sub"
+    },
+    {
+      "id": "CONN-15",
+      "signal_id": "SIG-TOP-14",
+      "net": "cmd_apply",
+      "width": "1",
+      "from": "pwm_core.cmd_apply",
+      "to": [
+        "u_command_controller.cmd_apply"
+      ],
+      "kind": "top_to_sub"
+    },
+    {
+      "id": "CONN-16",
+      "signal_id": "SIG-TOP-15",
+      "net": "cmd_start",
+      "width": "1",
+      "from": "pwm_core.cmd_start",
+      "to": [
+        "u_command_controller.cmd_start"
+      ],
+      "kind": "top_to_sub"
+    },
+    {
+      "id": "CONN-17",
+      "signal_id": "SIG-TOP-16",
+      "net": "cmd_stop",
+      "width": "1",
+      "from": "pwm_core.cmd_stop",
+      "to": [
+        "u_command_controller.cmd_stop"
+      ],
+      "kind": "top_to_sub"
+    },
+    {
+      "id": "CONN-18",
+      "signal_id": "SIG-NET-02",
+      "net": "apply_pulse",
+      "width": "N_CH",
+      "from": "u_command_controller.apply_pulse",
+      "to": [
+        "gen_ch[i].u_pwm_channel.apply_pulse (bit [i])"
+      ],
+      "kind": "inter_module_slice"
+    },
+    {
+      "id": "CONN-19",
+      "signal_id": "SIG-NET-03",
+      "net": "start_pulse",
+      "width": "N_CH",
+      "from": "u_command_controller.start_pulse",
+      "to": [
+        "gen_ch[i].u_pwm_channel.start_pulse (bit [i])"
+      ],
+      "kind": "inter_module_slice"
+    },
+    {
+      "id": "CONN-20",
+      "signal_id": "SIG-NET-04",
+      "net": "stop_pulse",
+      "width": "N_CH",
+      "from": "u_command_controller.stop_pulse",
+      "to": [
+        "gen_ch[i].u_pwm_channel.stop_pulse (bit [i])"
+      ],
+      "kind": "inter_module_slice"
+    },
+    {
+      "id": "CONN-21",
+      "signal_id": "SIG-TOP-21",
+      "net": "pwm_out",
+      "width": "N_CH",
+      "from": "gen_ch[i].u_pwm_channel.pwm_out (bit [i])",
+      "to": [
+        "pwm_core.pwm_out"
+      ],
+      "kind": "sub_gather_to_top"
+    },
+    {
+      "id": "CONN-22",
+      "signal_id": "SIG-NET-05",
+      "net": "ready",
+      "width": "N_CH",
+      "from": "gen_ch[i].u_pwm_channel.ready (bit [i])",
+      "to": [
+        "u_status_aggregation.ready"
+      ],
+      "kind": "inter_module_gather"
+    },
+    {
+      "id": "CONN-23",
+      "signal_id": "SIG-NET-06",
+      "net": "running",
+      "width": "N_CH",
+      "from": "gen_ch[i].u_pwm_channel.running (bit [i])",
+      "to": [
+        "u_status_aggregation.running"
+      ],
+      "kind": "inter_module_gather"
+    },
+    {
+      "id": "CONN-24",
+      "signal_id": "SIG-NET-07",
+      "net": "update_pending",
+      "width": "N_CH",
+      "from": "gen_ch[i].u_pwm_channel.update_pending (bit [i])",
+      "to": [
+        "u_status_aggregation.update_pending"
+      ],
+      "kind": "inter_module_gather"
+    },
+    {
+      "id": "CONN-25",
+      "signal_id": "SIG-TOP-22",
+      "net": "ch_ready",
+      "width": "N_CH",
+      "from": "u_status_aggregation.ch_ready",
+      "to": [
+        "pwm_core.ch_ready"
+      ],
+      "kind": "sub_to_top"
+    },
+    {
+      "id": "CONN-26",
+      "signal_id": "SIG-TOP-23",
+      "net": "ch_running",
+      "width": "N_CH",
+      "from": "u_status_aggregation.ch_running",
+      "to": [
+        "pwm_core.ch_running"
+      ],
+      "kind": "sub_to_top"
+    },
+    {
+      "id": "CONN-27",
+      "signal_id": "SIG-TOP-24",
+      "net": "ch_update_pending",
+      "width": "N_CH",
+      "from": "u_status_aggregation.ch_update_pending",
+      "to": [
+        "pwm_core.ch_update_pending"
+      ],
+      "kind": "sub_to_top"
+    },
+    {
+      "id": "CONN-28",
+      "signal_id": "SIG-NET-08",
+      "net": "done_event",
+      "width": "N_CH",
+      "from": "gen_ch[i].u_pwm_channel.done_event (bit [i])",
+      "to": [
+        "u_interrupt_controller.done_event"
+      ],
+      "kind": "inter_module_gather"
+    },
+    {
+      "id": "CONN-29",
+      "signal_id": "SIG-NET-09",
+      "net": "config_error_event",
+      "width": "N_CH",
+      "from": "gen_ch[i].u_pwm_channel.config_error_event (bit [i])",
+      "to": [
+        "u_interrupt_controller.config_error_event"
+      ],
+      "kind": "inter_module_gather"
+    },
+    {
+      "id": "CONN-30",
+      "signal_id": "SIG-TOP-17",
+      "net": "irq_enable",
+      "width": "2*N_CH",
+      "from": "pwm_core.irq_enable",
+      "to": [
+        "u_interrupt_controller.irq_enable"
+      ],
+      "kind": "top_to_sub"
+    },
+    {
+      "id": "CONN-31",
+      "signal_id": "SIG-TOP-18",
+      "net": "irq_eoi",
+      "width": "2*N_CH",
+      "from": "pwm_core.irq_eoi",
+      "to": [
+        "u_interrupt_controller.irq_eoi"
+      ],
+      "kind": "top_to_sub"
+    },
+    {
+      "id": "CONN-32",
+      "signal_id": "SIG-TOP-19",
+      "net": "irq_status",
+      "width": "2*N_CH",
+      "from": "u_interrupt_controller.irq_status",
+      "to": [
+        "pwm_core.irq_status"
+      ],
+      "kind": "sub_to_top"
+    },
+    {
+      "id": "CONN-33",
+      "signal_id": "SIG-TOP-20",
+      "net": "irq",
+      "width": "1",
+      "from": "u_interrupt_controller.irq",
+      "to": [
+        "pwm_core.irq"
+      ],
+      "kind": "sub_to_top"
+    }
+  ]
+}

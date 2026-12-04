@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0",
+  "stage": "02_extract",
+  "generated_at": "2026-12-04T09:36:33.881Z",
+  "total_shards": 13,
+  "shards": [
+    {
+      "file": "02_extract/shards/mod_pwm_core.json",
+      "category": "module",
+      "target": "pwm_core",
+      "bytes": 45645,
+      "summary": "Top-level structural wrapper: Block_diagram schematic, top IO ports, parameters, hierarchy, and timing rules"
+    },
+    {
+      "file": "02_extract/shards/mod_pwm_config_decoder.json",
+      "category": "module",
+      "target": "pwm_config_decoder",
+      "bytes": 11038,
+      "summary": "pwm_config_decoder: Draw.io schematic (SCH-05) + Spec 6.4 + 0 related register(s)"
+    },
+    {
+      "file": "02_extract/shards/mod_pwm_command_controller.json",
+      "category": "module",
+      "target": "pwm_command_controller",
+      "bytes": 22215,
+      "summary": "pwm_command_controller: Draw.io schematic (SCH-02) + Spec 6.2 + 0 related register(s)"
+    },
+    {
+      "file": "02_extract/shards/mod_pwm_channel.json",
+      "category": "module",
+      "target": "pwm_channel",
+      "bytes": 69729,
+      "summary": "pwm_channel: Draw.io schematic (SCH-03) + Spec 6.1 + 15 related register(s)"
+    },
+    {
+      "file": "02_extract/shards/mod_pwm_status_aggregation.json",
+      "category": "module",
+      "target": "pwm_status_aggregation",
+      "bytes": 16365,
+      "summary": "pwm_status_aggregation: Draw.io schematic (SCH-04) + Spec 6.3 + 1 related register(s)"
+    },
+    {
+      "file": "02_extract/shards/mod_pwm_interrupt_controller.json",
+      "category": "module",
+      "target": "pwm_interrupt_controller",
+      "bytes": 14763,
+      "summary": "pwm_interrupt_controller: Draw.io schematic (SCH-06) + Spec 6.5 + 1 related register(s)"
+    },
+    {
+      "file": "02_extract/shards/fsm_master.json",
+      "category": "fsm",
+      "target": "FSM",
+      "bytes": 26369,
+      "summary": "FSM (FSM-00): 26 states, 8 decisions, 52 transitions"
+    },
+    {
+      "file": "02_extract/shards/fsm_cmd_sync_ctrl.json",
+      "category": "fsm",
+      "target": "cmd_sync_ctrl_fsm",
+      "bytes": 7165,
+      "summary": "cmd_sync_ctrl_fsm (FSM-01): 5 states, 2 decisions, 7 transitions"
+    },
+    {
+      "file": "02_extract/shards/fsm_config_shadow.json",
+      "category": "fsm",
+      "target": "config_shadow_fsm",
+      "bytes": 9696,
+      "summary": "config_shadow_fsm (FSM-02): 8 states, 2 decisions, 12 transitions"
+    },
+    {
+      "file": "02_extract/shards/fsm_waveform_timer.json",
+      "category": "fsm",
+      "target": "waveform_timer_fsm",
+      "bytes": 9064,
+      "summary": "waveform_timer_fsm (FSM-03): 7 states, 1 decisions, 12 transitions"
+    },
+    {
+      "file": "02_extract/shards/fsm_mode_repeat.json",
+      "category": "fsm",
+      "target": "mode_repeat_fsm",
+      "bytes": 9080,
+      "summary": "mode_repeat_fsm (FSM-04): 9 states, 2 decisions, 13 transitions"
+    },
+    {
+      "file": "02_extract/shards/fsm_irq_ctrl.json",
+      "category": "fsm",
+      "target": "irq_ctrl_fsm",
+      "bytes": 7753,
+      "summary": "irq_ctrl_fsm (FSM-05): 6 states, 2 decisions, 9 transitions"
+    },
+    {
+      "file": "02_extract/shards/spec_registers.json",
+      "category": "registers",
+      "target": "PWM_CORE_REGISTERS",
+      "bytes": 17956,
+      "summary": "All 17 registers (0x0000–0x0040), signal timing rules, and design constraints"
+    }
+  ]
+}

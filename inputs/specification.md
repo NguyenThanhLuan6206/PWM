@@ -53,7 +53,7 @@ Key PWM timing definitions:
 ### 1.3 Block Diagram
 The top-level block diagram of `PWM_CORE` is shown below:
 
-![PWM Top-Level Block Diagram](../assets/module_submodule_png/PWM_Core_Top_Level.png)
+![PWM Top-Level Block Diagram](../assets/module_submodule_png/Block_diagram.png)
 
 ---
 
@@ -663,10 +663,99 @@ This sub-FSM latches `Channel Done` (`irq_status[N_CH-1:0]`) and `Configuration 
 
 ## 6. Submodule Architecture & Specification
 
-### 6.1 Submodule 1: PWM Array Top (`PWM_Core Top Level`)
-The top-level hardware architecture of `PWM_CORE` partitions the design into modular blocks interconnecting with the `PWM Channel Array` (`Channel 0` to `Channel N_CH-1`):
+### 6.1 Submodule 1: PWM Array Top (`PWM_Core Top Level` & `PWM_Channel`)
 
-![PWM Core Top-Level Architecture](../assets/module_submodule_png/PWM_Channel.png)
+#### 6.1.1 Functional Overview
+The **PWM Array Top** (`pwm_core`) is the purely structural top-level wrapper of `PWM_CORE`. It instantiates an array of `N_CH` identical, independent **PWM Channel** modules (`pwm_channel`, indexed `i = 0` to `N_CH-1`) and interconnects them with the four shared peripheral submodules:
+- **Configuration Decoder (`pwm_config_decoder`):** Decodes `cfg_we` and `cfg_ch_id` into one-hot `cfg_write_sel[N_CH-1:0]`.
+- **Command Controller (`pwm_command_controller`):** Converts rising edges on `cmd_apply`, `cmd_start`, and `cmd_stop` qualified by `cmd_ch_mask` into per-channel 1-cycle pulses (`apply_pulse`, `start_pulse`, `stop_pulse`).
+- **Status Aggregation (`pwm_status_aggregation`):** Aggregates per-channel `ready`, `running`, and `update_pending` flags into `ch_ready`, `ch_running`, and `ch_update_pending`.
+- **Interrupt Controller (`pwm_interrupt_controller`):** Latches per-channel `done_event` and `config_error_event` pulses into sticky `irq_status` and drives global `irq`.
+
+Each channel instance `i` (`pwm_channel`) inside the `PWM Channel Array` is completely self-contained and shares the global `cfg_*` configuration data bus (qualified by its own `cfg_write_sel[i]`), receiving its own command pulses (`apply_pulse[i]`, `start_pulse[i]`, `stop_pulse[i]`) and driving its own `pwm_out[i]`, status flags, and interrupt event pulses.
+
+Key hardware responsibilities per channel:
+1. **Double-Buffered Shadow Configuration:** Stores writes in dedicated **Pending Configuration Registers** without disturbing active output, validates hardware timing constraints upon `apply_pulse[i]`, and atomically loads **Active Configuration Registers** either immediately (when `IDLE`) or synchronously at `period_boundary` (when `RUNNING`).
+2. **Independent Prescaled Waveform Generation:** Runs a dedicated `CNT_W`-bit Prescaler (`DIV + 1`), Period Counter (`0` to `PERIOD - 1`), and Phase/Width Comparator (`[PHASE, PHASE + WIDTH)`) with programmable output polarity and safe idle level.
+3. **Autonomous Mode & Repeat Execution:** Supports Continuous (`2'b00`), One-shot (`2'b01`), and Burst (`2'b10`, `REPEAT` periods) modes with automatic stop and `done_event[i]` generation upon completion.
+4. **Synchronous Multi-Channel Alignment:** Because all `N_CH` channels share `clk`, `rst_n`, and single-cycle `start_pulse` / `stop_pulse` / `apply_pulse` triggers, masked channels start, stop, or latch updates on the exact same rising clock edge.
+
+![PWM Channel Internal Architecture](../assets/module_submodule_png/PWM_Channel_Array.png)
+
+#### 6.1.2 Parameters & IO Interface (Per-Channel `pwm_channel` in `PWM Channel Array`)
+
+| Signal / Parameter | Direction | Width | Description |
+| :--- | :---: | :---: | :--- |
+| `CNT_W` | Parameter | — | Bit-width of timer counters and timing configuration signals (default `32`). |
+| `clk` | Input | `1` | System clock signal (shared across all `N_CH` channels). |
+| `rst_n` | Input | `1` | Active-low synchronous reset signal (resets all channel registers and counters to `0`). |
+| `cfg_write_sel[i]` | Input | `1` | One-hot write enable for Channel `i` from `pwm_config_decoder`. |
+| `cfg_period` | Input | `CNT_W` | Shared configuration bus: PWM period in timer ticks. |
+| `cfg_width` | Input | `CNT_W` | Shared configuration bus: active pulse width in timer ticks. |
+| `cfg_phase` | Input | `CNT_W` | Shared configuration bus: phase delay in timer ticks. |
+| `cfg_div` | Input | `CNT_W` | Shared configuration bus: clock prescaler divider (`clk / (DIV + 1)`). |
+| `cfg_mode` | Input | `2` | Shared configuration bus: operation mode (`00`: Continuous, `01`: One-shot, `10`: Burst, `11`: Invalid). |
+| `cfg_repeat` | Input | `CNT_W` | Shared configuration bus: number of PWM periods in Burst Mode. |
+| `cfg_polarity` | Input | `1` | Shared configuration bus: output polarity (`0`: Active-high, `1`: Active-low). |
+| `cfg_idle_level` | Input | `1` | Shared configuration bus: idle/stopped output level (`0`: Low, `1`: High). |
+| `apply_pulse[i]` | Input | `1` | Single-cycle configuration apply trigger for Channel `i` from `pwm_command_controller`. |
+| `start_pulse[i]` | Input | `1` | Single-cycle start trigger for Channel `i` from `pwm_command_controller`. |
+| `stop_pulse[i]` | Input | `1` | Single-cycle stop trigger for Channel `i` from `pwm_command_controller`. |
+| `pwm_out[i]` | Output | `1` | Modulated PWM output for Channel `i`. |
+| `ready[i]` | Output | `1` | Channel `i` ready flag (`1` when `active_valid == 1` and `running[i] == 0`). |
+| `running[i]` | Output | `1` | Channel `i` running flag (`1` while actively generating PWM waveforms). |
+| `update_pending[i]` | Output | `1` | Channel `i` shadow update pending flag (`1` while waiting for `period_boundary`). |
+| `done_event[i]` | Output | `1` | Single-cycle Channel Done event pulse to `pwm_interrupt_controller` (One-shot / Burst completion). |
+| `config_error_event[i]` | Output | `1` | Single-cycle Configuration Error event pulse to `pwm_interrupt_controller` (invalid `apply_pulse[i]`). |
+
+#### 6.1.3 Internal Architecture & Hardware Logic
+Each `pwm_channel` instance comprises 10 interconnected internal sub-blocks:
+
+1. **Pending Configuration Registers (Sequential):**
+   - On `!rst_n`: clears all 8 pending fields (`pending_period`, `pending_width`, `pending_phase`, `pending_div`, `pending_mode`, `pending_repeat`, `pending_polarity`, `pending_idle_level`) to `'0`.
+   - On `posedge clk` when `cfg_write_sel[i] == 1'b1`: latches all 8 `cfg_*` inputs into the Pending Configuration bank.
+2. **Configuration Validator (Combinational):**
+   - Evaluates hardware legality of the Pending Configuration using overflow-safe `(CNT_W + 1)`-bit unsigned addition:
+     - `period_ok = (pending_period > '0)`
+     - `width_ok  = (pending_width <= pending_period)`
+     - `phase_ok  = ({1'b0, pending_phase} + {1'b0, pending_width} <= {1'b0, pending_period})`
+     - `mode_ok   = (pending_mode != 2'b11)`
+     - `cfg_valid = period_ok && width_ok && phase_ok && mode_ok`
+3. **Shadow Apply Controller (Sequential + Combinational):**
+   - Evaluates `apply_pulse[i]` against `cfg_valid` and `running[i]`:
+     - If `apply_pulse[i] && !cfg_valid`: rejects the update, asserts single-cycle `config_error_event[i] = 1'b1`, and leaves Active Configuration unchanged.
+     - If `apply_pulse[i] && cfg_valid && !running[i]`: asserts immediate `active_load = 1'b1` (loads Active Configuration on the same cycle; `update_pending[i]` remains `0`).
+     - If `apply_pulse[i] && cfg_valid && running[i]`: sets `update_pending[i] <= 1'b1` to defer the transfer until the next `period_boundary`.
+     - When `update_pending[i] && period_boundary`: asserts synchronous `active_load = 1'b1` and clears `update_pending[i] <= 1'b0`.
+4. **Active Configuration Registers (Sequential):**
+   - On `!rst_n`: clears all 8 active shadow fields (`active_*`) and `active_valid <= 1'b0`.
+   - On `posedge clk` when `active_load == 1'b1`: atomically copies all 8 fields from `pending_cfg` into `active_*` and sets `active_valid <= 1'b1`.
+5. **Channel FSM (Sequential + Combinational):**
+   - Controls channel execution state (`IDLE` / `READY` / `RUNNING`) using `active_valid`, `start_pulse[i]`, `stop_pulse[i]`, and `sequence_done`:
+     - `start_accepted = start_pulse[i] && active_valid && !running[i] && !stop_pulse[i]`.
+     - Enters `RUNNING` (`running[i] <= 1'b1`) on `start_accepted`.
+     - Returns to `READY` (`running[i] <= 1'b0`) immediately on `stop_pulse[i]` or upon `sequence_done`.
+     - Drives `ready[i] = active_valid && !running[i]`.
+6. **Prescaler (Sequential + Combinational):**
+   - Maintains `PSC_CNT` (`CNT_W`-bit counter). Resets to `'0` on `!rst_n`, `!running[i]`, `start_accepted`, or when `PSC_CNT == active_div`; otherwise increments by `1` on each `clk`.
+   - Generates single-cycle synchronous clock enable `tick_enable = running[i] && (PSC_CNT == active_div)` (strictly used as synchronous CE, never as a derived clock).
+7. **Period Counter (Sequential + Combinational):**
+   - Maintains `PERIOD_CNT` (`period_count[CNT_W-1:0]`). Resets to `'0` on `!rst_n`, `!running[i]`, or `start_accepted`.
+   - On `tick_enable`: wraps to `'0` when `period_count == active_period - 1`, else increments by `1`.
+   - Asserts single-cycle `period_boundary = running[i] && tick_enable && (period_count == active_period - 1)`.
+8. **Mode Control & Repeat Counter (Sequential + Combinational):**
+   - Clears `REPEAT_CNT <= '0` on `!rst_n`, `!running[i]`, or `start_accepted`.
+   - At each `period_boundary`:
+     - **Continuous (`2'b00`):** Never asserts `sequence_done` or `done_event[i]`.
+     - **One-shot (`2'b01`):** Asserts `sequence_done = 1'b1` and `done_event[i] = 1'b1` after completing `1` period.
+     - **Burst (`2'b10`):** Compares completed periods (`REPEAT_CNT + 1`) against `active_repeat`; if `REPEAT_CNT + 1 >= active_repeat` (or `active_repeat == 0`), asserts `sequence_done = 1'b1` and `done_event[i] = 1'b1`, otherwise increments `REPEAT_CNT <= REPEAT_CNT + 1`.
+9. **Phase & Width Comparator (Combinational):**
+   - Determines whether the current tick lies inside the active pulse window using overflow-safe `(CNT_W + 1)`-bit arithmetic:
+     - `pulse_active = (active_width > '0) && ({1'b0, period_count} >= {1'b0, active_phase}) && ({1'b0, period_count} < ({1'b0, active_phase} + {1'b0, active_width}))`
+10. **Polarity & Idle Output Control (Combinational / Registered Output Stage):**
+    - Drives `pwm_out[i]`:
+      - When `running[i] == 1'b1`: `pwm_out[i] = pulse_active ^ active_polarity` (`active_polarity = 0` → Active-High; `1` → Active-Low).
+      - When `running[i] == 1'b0`: `pwm_out[i] = active_valid ? active_idle_level : 1'b0`.
 
 ---
 
@@ -742,6 +831,84 @@ For each channel index `i` (`0` to `N_CH-1`), the block maps channel status bit 
 
 ---
 
+### 6.4 Submodule 4: Configuration Decoder (`pwm_config_decoder`)
+
+#### 6.4.1 Functional Overview
+The **Configuration Decoder** (`pwm_config_decoder`) decodes the global configuration write-enable (`cfg_we`) and target channel address (`cfg_ch_id`) into a mutually exclusive, one-hot per-channel write-select vector (`cfg_write_sel[N_CH-1:0]`) routed to the `PWM Channel Array`.
+
+Key hardware responsibilities:
+1. **Zero-Latency Combinational One-Hot Decoding:** Purely combinational (`always_comb`, no `clk` or `rst_n`), ensuring configuration writes target the selected channel's Pending Configuration bank on the exact same rising clock edge as `cfg_we`.
+2. **Channel ID Range Protection:** Checks `int'(cfg_ch_id) < N_CH` before asserting any output bit, safely suppressing writes for out-of-range channel IDs when `N_CH` is not a power of two.
+3. **Parameter-Safe Width Derivation:** Computes `CH_ID_W = (N_CH > 1) ? $clog2(N_CH) : 1` so single-channel instantiations (`N_CH = 1`) remain syntactically and functionally valid without zero-width port errors.
+4. **Cross-Channel Isolation:** Guarantees that at most one bit of `cfg_write_sel` is asserted (`1'b1`) at any time, and defaults to `'0` whenever `cfg_we == 0` or `cfg_ch_id >= N_CH`.
+
+![Configuration Decoder Architecture](../assets/module_submodule_png/pwm_config_decoder.png)
+
+#### 6.4.2 Parameters & IO Interface
+
+| Signal / Parameter | Direction | Width | Description |
+| :--- | :---: | :---: | :--- |
+| `N_CH` | Parameter | — | Number of PWM channels (default `8`). |
+| `CH_ID_W` | Parameter | — | Channel ID bit-width, derived as `(N_CH > 1) ? $clog2(N_CH) : 1` (default `3` for `N_CH = 8`). |
+| `cfg_we` | Input | `1` | Level-sensitive global configuration write enable. |
+| `cfg_ch_id` | Input | `CH_ID_W` | Target channel index (`0` to `N_CH-1`). |
+| `cfg_write_sel` | Output | `N_CH` | One-hot per-channel write-enable vector (`cfg_write_sel[i] = 1` selects Channel `i` for pending configuration write). |
+
+#### 6.4.3 Internal Architecture & Hardware Logic
+All internal logic is purely combinational (`always_comb`):
+1. **Range Check Comparator:**
+   - `id_valid = (int'(cfg_ch_id) < N_CH)`
+2. **Write Enable Qualification (AND Gate):**
+   - `decode_en = cfg_we && id_valid`
+3. **One-Hot Decoder (`CH_ID_W : N_CH`):**
+   - Default assignment: `cfg_write_sel = '0` (prevents latch inference).
+   - If `decode_en == 1'b1`: `cfg_write_sel[cfg_ch_id] = 1'b1` (equivalently `decode_en ? (1'b1 << cfg_ch_id) : '0`).
+
+---
+
+### 6.5 Submodule 5: Interrupt Controller (`Interrupt_Controller`)
+
+#### 6.5.1 Functional Overview
+The **Interrupt Controller** (`pwm_interrupt_controller`) collects per-channel single-cycle hardware event pulses (`done_event` and `config_error_event`) from the `PWM Channel Array`, latches them into a `2*N_CH`-bit sticky status register (`irq_status`), applies per-bit software interrupt masking (`irq_enable`), and aggregates all unmasked pending interrupts onto the single-bit global `irq` output.
+
+Key hardware responsibilities:
+1. **Unified Event Vector Mapping:** Packs the two `N_CH`-bit event buses into a `2*N_CH`-bit vector where bits `[N_CH-1:0]` represent **Channel Done** events and bits `[2*N_CH-1:N_CH]` represent **Configuration Error** events.
+2. **Sticky Status Latching with EOI Clearing:** Latches incoming hardware events into `irq_status` on the rising edge of `clk` and holds each bit `HIGH` until software clears it via `irq_eoi`.
+3. **Deterministic Set-over-Clear Priority:** If a new hardware event and a software `irq_eoi` clear occur on the exact same rising clock edge for the same bit `k`, the new hardware event takes priority and `irq_status[k]` remains `1`, preventing lost interrupts.
+4. **Non-Destructive Masking & Global Aggregation:** Masks `irq_status` with `irq_enable` without altering the underlying sticky status bits, and reduces the masked vector with a combinational OR gate to drive `irq`.
+
+![Interrupt Controller Architecture](../assets/module_submodule_png/Interrupt_Controller.png)
+
+#### 6.5.2 Parameters & IO Interface
+
+| Signal / Parameter | Direction | Width | Description |
+| :--- | :---: | :---: | :--- |
+| `N_CH` | Parameter | — | Number of PWM channels (default `8`). Total interrupt sources = `2*N_CH`. |
+| `clk` | Input | `1` | System clock signal. |
+| `rst_n` | Input | `1` | Active-low synchronous reset signal. |
+| `done_event` | Input | `N_CH` | Per-channel Channel Done event pulses (`done_event[N_CH-1:0]`) from `PWM Channel Array` (One-shot / Burst completion). |
+| `config_error_event` | Input | `N_CH` | Per-channel Configuration Error event pulses (`config_error_event[N_CH-1:0]`) from `PWM Channel Array` (rejected `cmd_apply`). |
+| `irq_enable` | Input | `2*N_CH` | Per-event interrupt enable mask (`Bit k = 1`: enable interrupt `k`; `Bit k = 0`: mask interrupt `k`). |
+| `irq_eoi` | Input | `2*N_CH` | End-of-Interrupt clear mask (`Bit k = 1`: clear `irq_status[k]` on `posedge clk`). |
+| `irq_status` | Output | `2*N_CH` | Sticky interrupt status register output:<br>`[N_CH-1:0]`: Channel Done flags (`CH 0 .. N_CH-1`)<br>`[2*N_CH-1:N_CH]`: Configuration Error flags (`CH 0 .. N_CH-1`) |
+| `irq` | Output | `1` | Global aggregated interrupt output (`1` when any enabled bit in `irq_status` is pending; `0` otherwise). |
+
+#### 6.5.3 Internal Architecture & Hardware Logic
+1. **Event Mapping Logic (Combinational):**
+   - `event_vector[2*N_CH-1:0] = {config_error_event[N_CH-1:0], done_event[N_CH-1:0]}`
+   - Bit `i` (`0 <= i < N_CH`) maps `done_event[i]`; bit `N_CH + i` maps `config_error_event[i]`.
+2. **Sticky Interrupt Status Registers (Sequential, Synchronous Active-Low Reset):**
+   - On `posedge clk`:
+     - If `!rst_n`: `irq_status <= '0`
+     - Else: `irq_status <= (irq_status & ~irq_eoi) | event_vector`
+   - Evaluates clear (`& ~irq_eoi`) before set (`| event_vector`), guaranteeing new-event priority on simultaneous set/clear.
+3. **Interrupt Masking Logic (Combinational):**
+   - `masked_irq[2*N_CH-1:0] = irq_status[2*N_CH-1:0] & irq_enable[2*N_CH-1:0]`
+4. **IRQ Aggregation Logic (Combinational):**
+   - `irq = |masked_irq`
+
+---
+
 ## 7. History
 
 | Version | Date | Author | Description of Changes |
@@ -751,3 +918,5 @@ For each channel index `i` (`0` to `N_CH-1`), the block maps channel status bit 
 | `v1.2` | 2026-11-13 | Tran Truong | Add feauture: Waveform Table, Waveform Description, Timing Diagram |
 | `v1.3` | 2026-11-13 | Tran Truong | Fixing: Register Description & IO PORT List |
 | `v1.4` | 2026-11-27 | Luan Nguyen | Add Submodule Specification: PWM Array Top, Command Controller, and Status Aggregation |
+| `v1.5` | 2026-12-04 | Luan Nguyen | Add Submodule Specification: Configuration Decoder (`pwm_config_decoder`) and Interrupt Controller (`Interrupt_Controller`) |
+| `v1.6` | 2026-12-04 | Luan Nguyen | Add Submodule Specification: PWM Array Top (`PWM_Core Top Level` & `PWM_Channel`) |

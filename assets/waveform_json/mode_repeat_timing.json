@@ -1,0 +1,27 @@
+{
+  "signal": [
+    { "name": "clk",                       "wave": "P................" },
+    { "name": "cmd_start",                 "wave": "0.10..............", "phase": 0.5 },
+    { "name": "period_boundary[0]",        "wave": "0....10..10..10.." },
+    {},
+    { "name": "ch_running[0] (Continuous)","wave": "0.1.............." },
+    { "name": "pwm_out[0]",                "wave": "0.1.0.1.0.1.0.1.0" },
+    { "name": "irq_status[0] (Done)",      "wave": "0................" },
+    {},
+    { "name": "ch_running[1] (One-shot)",  "wave": "0.1...0.........." },
+    { "name": "pwm_out[1]",                "wave": "0.1.0............" },
+    { "name": "irq_status[1] (Done)",      "wave": "0.....1.........." },
+    {},
+    { "name": "ch_running[2] (Burst x3)",  "wave": "0.1...........0.." },
+    { "name": "pwm_out[2]",                "wave": "0.1.0.1.0.1.0...." },
+    { "name": "REPEAT_CNT[2]",             "wave": "=.....=...=...=..", "data": ["0", "1", "2", "0"] },
+    { "name": "irq_status[2] (Done)",      "wave": "0.............1.." }
+  ],
+  "head": {
+    "text": "Operation Mode & Repeat Control",
+    "tick": 0
+  },
+  "config": {
+    "hscale": 1
+  }
+}

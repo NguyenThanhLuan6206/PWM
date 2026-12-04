@@ -1,0 +1,453 @@
+{
+  "shard_type": "module",
+  "target_module": "pwm_config_decoder",
+  "spec": {
+    "section": "6.4",
+    "title": "Configuration Decoder",
+    "spec_tag": "pwm_config_decoder",
+    "rtl_module": "pwm_config_decoder",
+    "top_wrapper": null,
+    "source_sheet": "inputs/design/pwm_config_decoder.xml",
+    "applicable_coding_rules": [
+      "RULE-01",
+      "RULE-06",
+      "RULE-07",
+      "RULE-08",
+      "RULE-15",
+      "RULE-19",
+      "RULE-24",
+      "RULE-25",
+      "RULE-35"
+    ],
+    "overview_summary": "The Configuration Decoder (pwm_config_decoder) decodes the global configuration write-enable (cfg_we) and target channel address (cfg_ch_id) into a mutually exclusive, one-hot per-channel write-select vector (cfg_write_sel[N_CH-1:0]) routed to the PWM Channel Array.",
+    "parameters": [
+      {
+        "name": "N_CH",
+        "description": "Number of PWM channels (default 8)."
+      },
+      {
+        "name": "CH_ID_W",
+        "description": "Channel ID bit-width, derived as (N_CH > 1) ? $clog2(N_CH) : 1 (default 3 for N_CH = 8)."
+      }
+    ],
+    "ports": [
+      {
+        "name": "cfg_we",
+        "direction": "Input",
+        "width": "1",
+        "description": "Level-sensitive global configuration write enable."
+      },
+      {
+        "name": "cfg_ch_id",
+        "direction": "Input",
+        "width": "CH_ID_W",
+        "description": "Target channel index (0 to N_CH-1)."
+      },
+      {
+        "name": "cfg_write_sel",
+        "direction": "Output",
+        "width": "N_CH",
+        "description": "One-hot per-channel write-enable vector (cfg_write_sel[i] = 1 selects Channel i for pending configuration write)."
+      }
+    ],
+    "internal_blocks": [
+      {
+        "name": "Range Check Comparator",
+        "details": [
+          "id_valid = (int'(cfg_ch_id) < N_CH)"
+        ]
+      },
+      {
+        "name": "Write Enable Qualification (AND Gate)",
+        "details": [
+          "decode_en = cfg_we && id_valid"
+        ]
+      },
+      {
+        "name": "One-Hot Decoder (`CH_ID_W : N_CH`)",
+        "details": [
+          "Default assignment: cfg_write_sel = '0 (prevents latch inference)."
+        ]
+      }
+    ]
+  },
+  "related_registers": [],
+  "drawio_sheet": {
+    "sheet_id": "SCH-05",
+    "tab_name": "pwm_config_decoder",
+    "xml_diagram_name": "Page-1",
+    "diagram_id": "JSUgY5m7mCo789afDIcv",
+    "standalone_file": "inputs/design/pwm_config_decoder.xml",
+    "target_module": "pwm_config_decoder",
+    "cell_count": 25,
+    "counts": {
+      "blocks": 8,
+      "text_labels": 8,
+      "connections": 7,
+      "logic_gates": 1
+    },
+    "blocks": [
+      {
+        "id": "2",
+        "parent": "1",
+        "kind": "graphic_shape",
+        "label": "",
+        "geometry": {
+          "x": 270,
+          "y": 270,
+          "width": 760,
+          "height": 420
+        },
+        "fill_color": "default"
+      },
+      {
+        "id": "3",
+        "parent": "1",
+        "kind": "title_or_header",
+        "label": "pwm_config_decoder",
+        "geometry": {
+          "x": 290,
+          "y": 280,
+          "width": 220,
+          "height": 30
+        }
+      },
+      {
+        "id": "4",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Parameters: N_CH = 8, CH_ID_W = (N_CH > 1) ? $clog2(N_CH) : 1",
+        "geometry": {
+          "x": 570,
+          "y": 280,
+          "width": 440,
+          "height": 32
+        },
+        "fill_color": "default"
+      },
+      {
+        "id": "9",
+        "parent": "1",
+        "kind": "junction_dot",
+        "label": "",
+        "geometry": {
+          "x": 316,
+          "y": 526,
+          "width": 8,
+          "height": 8
+        },
+        "fill_color": "default"
+      },
+      {
+        "id": "11",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "N_CH",
+        "geometry": {
+          "x": 335,
+          "y": 445,
+          "width": 45,
+          "height": 30
+        },
+        "fill_color": "default"
+      },
+      {
+        "id": "13",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Range Checkint'(cfg_ch_id) < N_CH",
+        "geometry": {
+          "x": 400,
+          "y": 400,
+          "width": 160,
+          "height": 80
+        },
+        "fill_color": "default"
+      },
+      {
+        "id": "14",
+        "parent": "1",
+        "kind": "logic_gate_and",
+        "label": "",
+        "geometry": {
+          "x": 620,
+          "y": 365,
+          "width": 90,
+          "height": 60
+        },
+        "shape": "mxgraph.electrical.logic_gates.logic_gate",
+        "operation": "and",
+        "fill_color": "default"
+      },
+      {
+        "id": "18",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "One-Hot Decoder(CH_ID_W : N_CH) | decode_en ? (1'b1 << cfg_ch_id) : '0",
+        "geometry": {
+          "x": 750,
+          "y": 440,
+          "width": 200,
+          "height": 180
+        },
+        "fill_color": "default"
+      }
+    ],
+    "labels": [
+      {
+        "id": "5",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_we",
+        "geometry": {
+          "x": 110,
+          "y": 350,
+          "width": 140,
+          "height": 30
+        }
+      },
+      {
+        "id": "7",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_ch_id[CH_ID_W-1:0]",
+        "geometry": {
+          "x": 60,
+          "y": 500,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "16",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "id_valid",
+        "geometry": {
+          "x": 558,
+          "y": 442,
+          "width": 60,
+          "height": 24
+        }
+      },
+      {
+        "id": "19",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "decode_en",
+        "geometry": {
+          "x": 740,
+          "y": 368,
+          "width": 80,
+          "height": 24
+        }
+      },
+      {
+        "id": "20",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "en",
+        "geometry": {
+          "x": 830,
+          "y": 442,
+          "width": 40,
+          "height": 20
+        }
+      },
+      {
+        "id": "21",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "sel",
+        "geometry": {
+          "x": 755,
+          "y": 520,
+          "width": 30,
+          "height": 20
+        }
+      },
+      {
+        "id": "23",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_write_sel[N_CH-1:0]",
+        "geometry": {
+          "x": 1045,
+          "y": 498,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "24",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "Combinational (always_comb): Zero-latency one-hot channel write select. Defaults to '0 when cfg_we = 0 or cfg_ch_id >= N_CH (RULE-19).",
+        "geometry": {
+          "x": 290,
+          "y": 648,
+          "width": 720,
+          "height": 30
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "6",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "14",
+        "target_label": "logic_gate_and",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "sourcePoint": {
+            "x": 90,
+            "y": 380
+          },
+          "targetPoint": {
+            "x": 620,
+            "y": 380
+          }
+        }
+      },
+      {
+        "id": "8",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "18",
+        "target_label": "One-Hot Decoder(CH_ID_W : N_CH) | decode_en ? (1'b1 << cfg_ch_id) : '0",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "sourcePoint": {
+            "x": 90,
+            "y": 530
+          },
+          "targetPoint": {
+            "x": 750,
+            "y": 530
+          }
+        }
+      },
+      {
+        "id": "10",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "13",
+        "target_label": "Range Checkint'(cfg_ch_id) < N_CH",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "sourcePoint": {
+            "x": 320,
+            "y": 530
+          },
+          "targetPoint": {
+            "x": 400,
+            "y": 420
+          },
+          "waypoints": [
+            {
+              "x": 320,
+              "y": 420
+            }
+          ]
+        }
+      },
+      {
+        "id": "12",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "11",
+        "source_label": "N_CH",
+        "target_id": "13",
+        "target_label": "Range Checkint'(cfg_ch_id) < N_CH",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "15",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "13",
+        "source_label": "Range Checkint'(cfg_ch_id) < N_CH",
+        "target_id": "14",
+        "target_label": "logic_gate_and",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "waypoints": [
+            {
+              "x": 590,
+              "y": 440
+            },
+            {
+              "x": 590,
+              "y": 410
+            }
+          ]
+        }
+      },
+      {
+        "id": "17",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "14",
+        "source_label": "logic_gate_and",
+        "target_id": "18",
+        "target_label": "One-Hot Decoder(CH_ID_W : N_CH) | decode_en ? (1'b1 << cfg_ch_id) : '0",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "waypoints": [
+            {
+              "x": 850,
+              "y": 395
+            }
+          ]
+        }
+      },
+      {
+        "id": "22",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "18",
+        "source_label": "One-Hot Decoder(CH_ID_W : N_CH) | decode_en ? (1'b1 << cfg_ch_id) : '0",
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "targetPoint": {
+            "x": 1230,
+            "y": 530
+          }
+        }
+      }
+    ],
+    "extracted_signal_labels": [
+      "Combinational (always_comb): Zero-latency one-hot channel write select. Defaults to '0 when cfg_we = 0 or cfg_ch_id >= N_CH (RULE-19).",
+      "cfg_ch_id[CH_ID_W-1:0]",
+      "cfg_we",
+      "cfg_write_sel[N_CH-1:0]",
+      "decode_en",
+      "en",
+      "id_valid",
+      "sel"
+    ],
+    "warnings": [
+      "Standalone XML uses default internal diagram tab name \"Page-1\" instead of \"pwm_config_decoder\"."
+    ],
+    "sha256": "9ef32d18b9108da7481c4af3c64760b15c70d4b5e71ebbd1b70eb9e86a596742",
+    "master_tab_parity": true
+  }
+}

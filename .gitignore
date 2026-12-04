@@ -1,0 +1,50 @@
+# ==============================================================================
+# AMD / Xilinx Vivado & XSIM build, simulation, and log artifacts
+# ==============================================================================
+.Xil/
+xsim.dir/
+_xsim_logs/
+synth_out/
+
+# Simulation & waveform databases
+*.wdb
+*.wdf
+*.pb
+
+# Vivado / XSIM journal, log, and telemetry files
+*.jou
+*.log
+*.str
+*.dcp
+webtalk*
+usage_statistics_webtalk.*
+
+# Standard Vivado project build directories (if a .xpr project is created)
+*.cache/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+*.gen/
+
+# Optional: uncomment to ignore all VCD waveform dumps
+# (currently 06_verify/sim_waveform/*.vcd are kept as documented verification artifacts)
+# *.vcd
+
+# ==============================================================================
+# Draw.io auto-backup & lock files
+# ==============================================================================
+*.drawio.bkp
+*.bkp
+.$*
+
+# ==============================================================================
+# OS & Editor temporary files
+# ==============================================================================
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.tmp
+*.bak
+*.swp
+*~

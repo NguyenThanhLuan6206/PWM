@@ -1,0 +1,24 @@
+{
+  "signal": [
+    { "name": "clk",            "wave": "P..........." },
+    {},
+    { "name": "ch_done_evt[0]", "wave": "0.10.........", "phase": 0.5 },
+    { "name": "cfg_err_evt[0]", "wave": "0...10..10...", "phase": 0.5 },
+    {},
+    { "name": "irq_enable[0]",  "wave": "0..1........" },
+    { "name": "irq_enable[8]",  "wave": "1..........." },
+    { "name": "irq_eoi[0]",     "wave": "0.....10.....", "phase": 0.5 },
+    { "name": "irq_eoi[8]",     "wave": "0.......1010.", "phase": 0.5 },
+    {},
+    { "name": "irq_status[0]",  "wave": "0.1...0....." },
+    { "name": "irq_status[8]",  "wave": "0...1.....0." },
+    { "name": "irq",            "wave": "0..1......0." }
+  ],
+  "head": {
+    "text": "Sticky Interrupt & EOI | CH0, N_CH=8",
+    "tick": 0
+  },
+  "config": {
+    "hscale": 1
+  }
+}

@@ -1,0 +1,2900 @@
+{
+  "shard_type": "module",
+  "target_module": "pwm_channel",
+  "spec": {
+    "section": "6.1",
+    "title": "PWM Array Top",
+    "spec_tag": "PWM_Core Top Level & PWM_Channel",
+    "rtl_module": "pwm_channel",
+    "top_wrapper": "pwm_core",
+    "source_sheet": "inputs/design/PWM_Channel_Array.xml",
+    "applicable_coding_rules": [
+      "RULE-01",
+      "RULE-03",
+      "RULE-04",
+      "RULE-06",
+      "RULE-07",
+      "RULE-08",
+      "RULE-09",
+      "RULE-10",
+      "RULE-11",
+      "RULE-12",
+      "RULE-13",
+      "RULE-14",
+      "RULE-15",
+      "RULE-17",
+      "RULE-18",
+      "RULE-20",
+      "RULE-24",
+      "RULE-25",
+      "RULE-26",
+      "RULE-27",
+      "RULE-33",
+      "RULE-34",
+      "RULE-35"
+    ],
+    "overview_summary": "The PWM Array Top (pwm_core) is the purely structural top-level wrapper of PWM_CORE. It instantiates an array of N_CH identical, independent PWM Channel modules (pwm_channel, indexed i = 0 to N_CH-1) and interconnects them with the four shared peripheral submodules: - Configuration Decoder (pwm_config_decoder): Decodes cfg_we and cfg_ch_id into one-hot cfg_write_sel[N_CH-1:0]. - Command Controller (pwm_command_controller): Converts rising edges on cmd_apply, cmd_start, and cmd_stop qualified by cmd_ch_mask into per-channel 1-cycle pulses (apply_pulse, start_pulse, stop_pulse). - Status Aggregation (pwm_status_aggregation): Aggregates per-channel ready, running, and update_pending flags into ch_ready, ch_running, and ch_update_pending. - Interrupt Controller (pwm_interrupt_controller): Latches per-channel done_event and config_error_event pulses into sticky irq_status and drives global irq.",
+    "parameters": [
+      {
+        "name": "CNT_W",
+        "description": "Bit-width of timer counters and timing configuration signals (default 32)."
+      }
+    ],
+    "ports": [
+      {
+        "name": "clk",
+        "direction": "Input",
+        "width": "1",
+        "description": "System clock signal (shared across all N_CH channels)."
+      },
+      {
+        "name": "rst_n",
+        "direction": "Input",
+        "width": "1",
+        "description": "Active-low synchronous reset signal (resets all channel registers and counters to 0)."
+      },
+      {
+        "name": "cfg_write_sel[i]",
+        "direction": "Input",
+        "width": "1",
+        "description": "One-hot write enable for Channel i from pwm_config_decoder."
+      },
+      {
+        "name": "cfg_period",
+        "direction": "Input",
+        "width": "CNT_W",
+        "description": "Shared configuration bus: PWM period in timer ticks."
+      },
+      {
+        "name": "cfg_width",
+        "direction": "Input",
+        "width": "CNT_W",
+        "description": "Shared configuration bus: active pulse width in timer ticks."
+      },
+      {
+        "name": "cfg_phase",
+        "direction": "Input",
+        "width": "CNT_W",
+        "description": "Shared configuration bus: phase delay in timer ticks."
+      },
+      {
+        "name": "cfg_div",
+        "direction": "Input",
+        "width": "CNT_W",
+        "description": "Shared configuration bus: clock prescaler divider (clk / (DIV + 1))."
+      },
+      {
+        "name": "cfg_mode",
+        "direction": "Input",
+        "width": "2",
+        "description": "Shared configuration bus: operation mode (00: Continuous, 01: One-shot, 10: Burst, 11: Invalid)."
+      },
+      {
+        "name": "cfg_repeat",
+        "direction": "Input",
+        "width": "CNT_W",
+        "description": "Shared configuration bus: number of PWM periods in Burst Mode."
+      },
+      {
+        "name": "cfg_polarity",
+        "direction": "Input",
+        "width": "1",
+        "description": "Shared configuration bus: output polarity (0: Active-high, 1: Active-low)."
+      },
+      {
+        "name": "cfg_idle_level",
+        "direction": "Input",
+        "width": "1",
+        "description": "Shared configuration bus: idle/stopped output level (0: Low, 1: High)."
+      },
+      {
+        "name": "apply_pulse[i]",
+        "direction": "Input",
+        "width": "1",
+        "description": "Single-cycle configuration apply trigger for Channel i from pwm_command_controller."
+      },
+      {
+        "name": "start_pulse[i]",
+        "direction": "Input",
+        "width": "1",
+        "description": "Single-cycle start trigger for Channel i from pwm_command_controller."
+      },
+      {
+        "name": "stop_pulse[i]",
+        "direction": "Input",
+        "width": "1",
+        "description": "Single-cycle stop trigger for Channel i from pwm_command_controller."
+      },
+      {
+        "name": "pwm_out[i]",
+        "direction": "Output",
+        "width": "1",
+        "description": "Modulated PWM output for Channel i."
+      },
+      {
+        "name": "ready[i]",
+        "direction": "Output",
+        "width": "1",
+        "description": "Channel i ready flag (1 when active_valid == 1 and running[i] == 0)."
+      },
+      {
+        "name": "running[i]",
+        "direction": "Output",
+        "width": "1",
+        "description": "Channel i running flag (1 while actively generating PWM waveforms)."
+      },
+      {
+        "name": "update_pending[i]",
+        "direction": "Output",
+        "width": "1",
+        "description": "Channel i shadow update pending flag (1 while waiting for period_boundary)."
+      },
+      {
+        "name": "done_event[i]",
+        "direction": "Output",
+        "width": "1",
+        "description": "Single-cycle Channel Done event pulse to pwm_interrupt_controller (One-shot / Burst completion)."
+      },
+      {
+        "name": "config_error_event[i]",
+        "direction": "Output",
+        "width": "1",
+        "description": "Single-cycle Configuration Error event pulse to pwm_interrupt_controller (invalid apply_pulse[i])."
+      }
+    ],
+    "internal_blocks": [
+      {
+        "name": "Pending Configuration Registers (Sequential)",
+        "details": [
+          "On !rst_n: clears all 8 pending fields (pending_period, pending_width, pending_phase, pending_div, pending_mode, pending_repeat, pending_polarity, pending_idle_level) to '0."
+        ]
+      },
+      {
+        "name": "Configuration Validator (Combinational)",
+        "details": [
+          "Evaluates hardware legality of the Pending Configuration using overflow-safe (CNT_W + 1)-bit unsigned addition:"
+        ]
+      },
+      {
+        "name": "Shadow Apply Controller (Sequential + Combinational)",
+        "details": [
+          "Evaluates apply_pulse[i] against cfg_valid and running[i]:"
+        ]
+      },
+      {
+        "name": "Active Configuration Registers (Sequential)",
+        "details": [
+          "On !rst_n: clears all 8 active shadow fields (active_*) and active_valid <= 1'b0."
+        ]
+      },
+      {
+        "name": "Channel FSM (Sequential + Combinational)",
+        "details": [
+          "Controls channel execution state (IDLE / READY / RUNNING) using active_valid, start_pulse[i], stop_pulse[i], and sequence_done:"
+        ]
+      },
+      {
+        "name": "Prescaler (Sequential + Combinational)",
+        "details": [
+          "Maintains PSC_CNT (CNT_W-bit counter). Resets to '0 on !rst_n, !running[i], start_accepted, or when PSC_CNT == active_div; otherwise increments by 1 on each clk."
+        ]
+      },
+      {
+        "name": "Period Counter (Sequential + Combinational)",
+        "details": [
+          "Maintains PERIOD_CNT (period_count[CNT_W-1:0]). Resets to '0 on !rst_n, !running[i], or start_accepted."
+        ]
+      },
+      {
+        "name": "Mode Control & Repeat Counter (Sequential + Combinational)",
+        "details": [
+          "Clears REPEAT_CNT <= '0 on !rst_n, !running[i], or start_accepted."
+        ]
+      },
+      {
+        "name": "Phase & Width Comparator (Combinational)",
+        "details": [
+          "Determines whether the current tick lies inside the active pulse window using overflow-safe (CNT_W + 1)-bit arithmetic:"
+        ]
+      },
+      {
+        "name": "Polarity & Idle Output Control (Combinational / Registered Output Stage)",
+        "details": [
+          "Drives pwm_out[i]:"
+        ]
+      }
+    ]
+  },
+  "related_registers": [
+    {
+      "section": "4.2",
+      "title": "Pending Control Register",
+      "name": "PEND_CTRL[i]",
+      "scope": "per_channel",
+      "offset": "0x0000",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:4",
+          "name": "Reserved",
+          "access": "RO",
+          "default": "28'b0",
+          "description": "Reserved. Must be kept at reset value (0)."
+        },
+        {
+          "bits": "3",
+          "name": "IDLE_LEVEL",
+          "access": "RW",
+          "default": "1'b0",
+          "description": "Pending Idle Output Level:; 0: Drive pwm_out[i] Low (0) when channel is idle/stopped.; 1: Drive pwm_out[i] High (1) when channel is idle/stopped."
+        },
+        {
+          "bits": "2",
+          "name": "POLARITY",
+          "access": "RW",
+          "default": "1'b0",
+          "description": "Pending Output Polarity:; 0: Active-high output.; 1: Active-low output."
+        },
+        {
+          "bits": "1:0",
+          "name": "MODE[1:0]",
+          "access": "RW",
+          "default": "2'b0",
+          "description": "Pending Operation Mode Select:; 00: Continuous Mode; 01: One-shot Mode; 10: Burst Mode; 11: Reserved / Invalid"
+        }
+      ]
+    },
+    {
+      "section": "4.3",
+      "title": "Pending Period Register",
+      "name": "PEND_PERIOD[i]",
+      "scope": "per_channel",
+      "offset": "0x0004",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "PERIOD[31:0]",
+          "access": "RW",
+          "default": "32'b0",
+          "description": "Pending PWM Period: Buffered number of prescaled timer ticks in one PWM period written via cfg_period. Must satisfy PERIOD > 0 upon cmd_apply."
+        }
+      ]
+    },
+    {
+      "section": "4.4",
+      "title": "Pending Width Register",
+      "name": "PEND_WIDTH[i]",
+      "scope": "per_channel",
+      "offset": "0x0008",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "WIDTH[31:0]",
+          "access": "RW",
+          "default": "32'b0",
+          "description": "Pending Active Pulse Width: Buffered number of prescaled timer ticks the PWM output remains Active per period written via cfg_width. Must satisfy WIDTH <= PERIOD upon cmd_apply."
+        }
+      ]
+    },
+    {
+      "section": "4.5",
+      "title": "Pending Phase Register",
+      "name": "PEND_PHASE[i]",
+      "scope": "per_channel",
+      "offset": "0x000C",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "PHASE[31:0]",
+          "access": "RW",
+          "default": "32'b0",
+          "description": "Pending Phase Delay: Buffered number of prescaled timer ticks from period start (0) before the Active pulse begins, written via cfg_phase. Must satisfy PHASE + WIDTH <= PERIOD upon cmd_apply."
+        }
+      ]
+    },
+    {
+      "section": "4.6",
+      "title": "Pending Divider Register",
+      "name": "PEND_DIV[i]",
+      "scope": "per_channel",
+      "offset": "0x0010",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "DIV[31:0]",
+          "access": "RW",
+          "default": "32'b0",
+          "description": "Pending Clock Prescaler Divider: Buffered clock division factor written via cfg_div. Divides clk by DIV + 1 ($f_{\\text{tick}} = f_{\\text{clk}} / (\\text{DIV} + 1)$)."
+        }
+      ]
+    },
+    {
+      "section": "4.7",
+      "title": "Pending Repeat Register",
+      "name": "PEND_REPEAT[i]",
+      "scope": "per_channel",
+      "offset": "0x0014",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "REPEAT[31:0]",
+          "access": "RW",
+          "default": "32'b0",
+          "description": "Pending Burst Repeat Count: Buffered number of PWM periods to generate in Burst Mode (MODE == 2'b10), written via cfg_repeat."
+        }
+      ]
+    },
+    {
+      "section": "4.8",
+      "title": "Active Control Register",
+      "name": "ACT_CTRL[i]",
+      "scope": "per_channel",
+      "offset": "0x0018",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:5",
+          "name": "Reserved",
+          "access": "RO",
+          "default": "27'b0",
+          "description": "Reserved. Must be kept at reset value (0)."
+        },
+        {
+          "bits": "4",
+          "name": "CFG_VALID",
+          "access": "RO",
+          "default": "1'b0",
+          "description": "Configuration Valid Flag:; 0: Channel does not hold a valid active configuration.; 1: Valid configuration has been applied to Channel i via cmd_apply."
+        },
+        {
+          "bits": "3",
+          "name": "IDLE_LEVEL",
+          "access": "RO",
+          "default": "1'b0",
+          "description": "Active Idle Output Level (Shadow):; 0: Drive pwm_out[i] Low (0) when channel is idle/stopped.; 1: Drive pwm_out[i] High (1) when channel is idle/stopped."
+        },
+        {
+          "bits": "2",
+          "name": "POLARITY",
+          "access": "RO",
+          "default": "1'b0",
+          "description": "Active Output Polarity (Shadow):; 0: Active-high output.; 1: Active-low output."
+        },
+        {
+          "bits": "1:0",
+          "name": "MODE[1:0]",
+          "access": "RO",
+          "default": "2'b0",
+          "description": "Active Operation Mode (Shadow):; 00: Continuous Mode; 01: One-shot Mode; 10: Burst Mode; 11: Reserved / Invalid"
+        }
+      ]
+    },
+    {
+      "section": "4.9",
+      "title": "Active Period Register",
+      "name": "ACT_PERIOD[i]",
+      "scope": "per_channel",
+      "offset": "0x001C",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "PERIOD[31:0]",
+          "access": "RO",
+          "default": "32'b0",
+          "description": "Active PWM Period (Shadow): Working number of prescaled timer ticks in one PWM period loaded from PEND_PERIOD[i] upon cmd_apply."
+        }
+      ]
+    },
+    {
+      "section": "4.10",
+      "title": "Active Width Register",
+      "name": "ACT_WIDTH[i]",
+      "scope": "per_channel",
+      "offset": "0x0020",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "WIDTH[31:0]",
+          "access": "RO",
+          "default": "32'b0",
+          "description": "Active Pulse Width (Shadow): Working number of prescaled timer ticks the PWM output stays Active per period loaded from PEND_WIDTH[i] upon cmd_apply."
+        }
+      ]
+    },
+    {
+      "section": "4.11",
+      "title": "Active Phase Register",
+      "name": "ACT_PHASE[i]",
+      "scope": "per_channel",
+      "offset": "0x0024",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "PHASE[31:0]",
+          "access": "RO",
+          "default": "32'b0",
+          "description": "Active Phase Delay (Shadow): Working phase offset in prescaled timer ticks loaded from PEND_PHASE[i] upon cmd_apply."
+        }
+      ]
+    },
+    {
+      "section": "4.12",
+      "title": "Active Divider Register",
+      "name": "ACT_DIV[i]",
+      "scope": "per_channel",
+      "offset": "0x0028",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "DIV[31:0]",
+          "access": "RO",
+          "default": "32'b0",
+          "description": "Active Clock Prescaler Divider (Shadow): Working clock division factor loaded from PEND_DIV[i] upon cmd_apply ($f_{\\text{tick}} = f_{\\text{clk}} / (\\text{DIV} + 1)$)."
+        }
+      ]
+    },
+    {
+      "section": "4.13",
+      "title": "Active Repeat Register",
+      "name": "ACT_REPEAT[i]",
+      "scope": "per_channel",
+      "offset": "0x002C",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "REPEAT[31:0]",
+          "access": "RO",
+          "default": "32'b0",
+          "description": "Active Burst Repeat Count (Shadow): Working number of PWM periods to generate in Burst Mode loaded from PEND_REPEAT[i] upon cmd_apply."
+        }
+      ]
+    },
+    {
+      "section": "4.14",
+      "title": "Prescaler Counter Register",
+      "name": "PSC_CNT[i]",
+      "scope": "per_channel",
+      "offset": "0x0030",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "PSC_CNT[31:0]",
+          "access": "RO",
+          "default": "32'b0",
+          "description": "Prescaler Counter: Runtime clock divider counter for Channel i counting from 0 up to ACT_DIV[i]. Wraps to 0 and generates tick_en when PSC_CNT[i] == ACT_DIV[i]."
+        }
+      ]
+    },
+    {
+      "section": "4.15",
+      "title": "Period Tick Counter Register",
+      "name": "PERIOD_CNT[i]",
+      "scope": "per_channel",
+      "offset": "0x0034",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "PERIOD_CNT[31:0]",
+          "access": "RO",
+          "default": "32'b0",
+          "description": "Period Tick Counter: Runtime PWM period tick counter for Channel i counting from 0 up to ACT_PERIOD[i] - 1 on each tick_en."
+        }
+      ]
+    },
+    {
+      "section": "4.16",
+      "title": "Burst Repeat Counter Register",
+      "name": "REPEAT_CNT[i]",
+      "scope": "per_channel",
+      "offset": "0x0038",
+      "reset_value": "0x0000_0000",
+      "fields": [
+        {
+          "bits": "31:0",
+          "name": "REPEAT_CNT[31:0]",
+          "access": "RO",
+          "default": "32'b0",
+          "description": "Burst Repeat Counter: Runtime counter tracking the number of completed PWM periods for Channel i in Burst Mode (0 to ACT_REPEAT[i])."
+        }
+      ]
+    }
+  ],
+  "drawio_sheet": {
+    "sheet_id": "SCH-03",
+    "tab_name": "PWM_Channel_Array",
+    "xml_diagram_name": "Page-1",
+    "diagram_id": "bgh9YCITRPBBAmdpeIpQ",
+    "standalone_file": "inputs/design/PWM_Channel_Array.xml",
+    "target_module": "pwm_channel",
+    "cell_count": 135,
+    "counts": {
+      "blocks": 16,
+      "text_labels": 58,
+      "connections": 59,
+      "logic_gates": 0
+    },
+    "blocks": [
+      {
+        "id": "2",
+        "parent": "1",
+        "kind": "graphic_shape",
+        "label": "",
+        "geometry": {
+          "x": 195,
+          "y": 470,
+          "width": 1280,
+          "height": 1120
+        }
+      },
+      {
+        "id": "39",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Pending Configuration Registers",
+        "geometry": {
+          "x": 335,
+          "y": 1100,
+          "width": 130,
+          "height": 390
+        }
+      },
+      {
+        "id": "40",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Configuration Validator",
+        "geometry": {
+          "x": 645,
+          "y": 1100,
+          "width": 120,
+          "height": 250
+        }
+      },
+      {
+        "id": "49",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Shadow Apply Controller",
+        "geometry": {
+          "x": 875,
+          "y": 1100.5,
+          "width": 180,
+          "height": 179.5
+        }
+      },
+      {
+        "id": "50",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Active Configuration Registers",
+        "geometry": {
+          "x": 875,
+          "y": 1350,
+          "width": 120,
+          "height": 230
+        }
+      },
+      {
+        "id": "55",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Channel FSM",
+        "geometry": {
+          "x": 355,
+          "y": 848,
+          "width": 120,
+          "height": 140
+        }
+      },
+      {
+        "id": "59",
+        "parent": "1",
+        "kind": "graphic_shape",
+        "label": "",
+        "geometry": {
+          "x": 965,
+          "y": 910,
+          "width": 20,
+          "height": 20
+        },
+        "shape": "waypoint"
+      },
+      {
+        "id": "63",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Mode Control & Repeat Counter",
+        "geometry": {
+          "x": 595,
+          "y": 655,
+          "width": 250,
+          "height": 179.5
+        }
+      },
+      {
+        "id": "78",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Prescaler",
+        "geometry": {
+          "x": 345,
+          "y": 550,
+          "width": 130,
+          "height": 110
+        }
+      },
+      {
+        "id": "80",
+        "parent": "1",
+        "kind": "graphic_shape",
+        "label": "",
+        "geometry": {
+          "x": 425,
+          "y": 800,
+          "width": 20,
+          "height": 20
+        },
+        "shape": "waypoint"
+      },
+      {
+        "id": "91",
+        "parent": "1",
+        "kind": "graphic_shape",
+        "label": "",
+        "geometry": {
+          "x": 425,
+          "y": 540,
+          "width": 20,
+          "height": 20
+        },
+        "shape": "waypoint"
+      },
+      {
+        "id": "94",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Period Counter",
+        "geometry": {
+          "x": 645,
+          "y": 520,
+          "width": 230,
+          "height": 120
+        }
+      },
+      {
+        "id": "111",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Phase & Width Comparator",
+        "geometry": {
+          "x": 1055,
+          "y": 530,
+          "width": 120,
+          "height": 160
+        }
+      },
+      {
+        "id": "130",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "Polarity & Idle Output Control",
+        "geometry": {
+          "x": 1195,
+          "y": 760,
+          "width": 120,
+          "height": 89
+        }
+      },
+      {
+        "id": "131",
+        "parent": "1",
+        "kind": "graphic_shape",
+        "label": "",
+        "geometry": {
+          "x": 1024.2800000000002,
+          "y": 910,
+          "width": 20,
+          "height": 20
+        },
+        "shape": "waypoint"
+      },
+      {
+        "id": "134",
+        "parent": "1",
+        "kind": "title_or_header",
+        "label": "PWM Channel Array",
+        "geometry": {
+          "x": 1315,
+          "y": 470,
+          "width": 160,
+          "height": 30
+        }
+      }
+    ],
+    "labels": [
+      {
+        "id": "4",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_write_sel[i]",
+        "geometry": {
+          "x": 45,
+          "y": 1100,
+          "width": 170,
+          "height": 30
+        }
+      },
+      {
+        "id": "6",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "apply_pulse[i]",
+        "geometry": {
+          "x": 45,
+          "y": 1020,
+          "width": 170,
+          "height": 30
+        }
+      },
+      {
+        "id": "8",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "start_pulse[i]",
+        "geometry": {
+          "x": 45,
+          "y": 872.5,
+          "width": 170,
+          "height": 30
+        }
+      },
+      {
+        "id": "10",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "stop_pulse[i]",
+        "geometry": {
+          "x": 35,
+          "y": 925,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "12",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_period[CNT_W-1:0]",
+        "geometry": {
+          "x": 50,
+          "y": 1153,
+          "width": 160,
+          "height": 30
+        }
+      },
+      {
+        "id": "14",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_width[CNT_W-1:0]",
+        "geometry": {
+          "x": 35,
+          "y": 1192,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "16",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_phase[CNT_W-1:0]",
+        "geometry": {
+          "x": 35,
+          "y": 1231,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "18",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_div[CNT_W-1:0]",
+        "geometry": {
+          "x": 35,
+          "y": 1270,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "20",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_mode[1:0]",
+        "geometry": {
+          "x": 45,
+          "y": 1310,
+          "width": 170,
+          "height": 30
+        }
+      },
+      {
+        "id": "22",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_repeat[CNT_W-1:0]",
+        "geometry": {
+          "x": 45,
+          "y": 1350,
+          "width": 170,
+          "height": 30
+        }
+      },
+      {
+        "id": "24",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_polarity",
+        "geometry": {
+          "x": 45,
+          "y": 1390,
+          "width": 170,
+          "height": 30
+        }
+      },
+      {
+        "id": "26",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_idle_level",
+        "geometry": {
+          "x": 45,
+          "y": 1430,
+          "width": 170,
+          "height": 30
+        }
+      },
+      {
+        "id": "28",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "ready[i]",
+        "geometry": {
+          "x": 1475,
+          "y": 849,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "30",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "running[i]",
+        "geometry": {
+          "x": 1475,
+          "y": 890,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "32",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "update_pending[i]",
+        "geometry": {
+          "x": 1475,
+          "y": 1140,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "34",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "done_even[i]",
+        "geometry": {
+          "x": 1475.5,
+          "y": 700,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "36",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "config_error_event[i]",
+        "geometry": {
+          "x": 1475,
+          "y": 1187,
+          "width": 190,
+          "height": 30
+        }
+      },
+      {
+        "id": "38",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "pwm_out[i]",
+        "geometry": {
+          "x": 1495,
+          "y": 771.94,
+          "width": 160,
+          "height": 30
+        }
+      },
+      {
+        "id": "42",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "pending_period[CNT_W-1:0]",
+        "geometry": {
+          "x": 475,
+          "y": 1123,
+          "width": 160,
+          "height": 30
+        }
+      },
+      {
+        "id": "44",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "pending_width[CNT_W-1:0]",
+        "geometry": {
+          "x": 475,
+          "y": 1201,
+          "width": 160,
+          "height": 30
+        }
+      },
+      {
+        "id": "46",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "pending_phase[CNT_W-1:0]",
+        "geometry": {
+          "x": 475,
+          "y": 1283,
+          "width": 160,
+          "height": 30
+        }
+      },
+      {
+        "id": "48",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cfg_valid",
+        "geometry": {
+          "x": 755,
+          "y": 1153,
+          "width": 80,
+          "height": 30
+        }
+      },
+      {
+        "id": "53",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "pending_cfg(8 fields)",
+        "geometry": {
+          "x": 595,
+          "y": 1420,
+          "width": 180,
+          "height": 30
+        }
+      },
+      {
+        "id": "54",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_load",
+        "geometry": {
+          "x": 945,
+          "y": 1300,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "57",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "running[i]",
+        "geometry": {
+          "x": 905,
+          "y": 960,
+          "width": 90,
+          "height": 60
+        }
+      },
+      {
+        "id": "61",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_valid",
+        "geometry": {
+          "x": 805,
+          "y": 1370,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "62",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_valid",
+        "geometry": {
+          "x": 485,
+          "y": 940,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "65",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "start_accepted",
+        "geometry": {
+          "x": 505,
+          "y": 780,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "67",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_mode[1:0]",
+        "geometry": {
+          "x": 1014.8800000000001,
+          "y": 1340,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "69",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_repeat[CNT_W-1:0]",
+        "geometry": {
+          "x": 995,
+          "y": 1370,
+          "width": 150,
+          "height": 30
+        }
+      },
+      {
+        "id": "71",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_mode[1:0]",
+        "geometry": {
+          "x": 495,
+          "y": 710,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "73",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_repeat[CNT_W-1:0]",
+        "geometry": {
+          "x": 435,
+          "y": 745,
+          "width": 150,
+          "height": 30
+        }
+      },
+      {
+        "id": "75",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "sequence_done",
+        "geometry": {
+          "x": 865,
+          "y": 780,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "77",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_div[CNT_W-1:0]",
+        "geometry": {
+          "x": 995,
+          "y": 1400,
+          "width": 130,
+          "height": 30
+        }
+      },
+      {
+        "id": "82",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "start_accepted",
+        "geometry": {
+          "x": 365,
+          "y": 660,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "84",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_div[CNT_W-1:0]",
+        "geometry": {
+          "x": 215,
+          "y": 610,
+          "width": 130,
+          "height": 30
+        }
+      },
+      {
+        "id": "86",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "running[i]",
+        "geometry": {
+          "x": 265,
+          "y": 570,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "88",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "clk",
+        "geometry": {
+          "x": 355,
+          "y": 510,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "90",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "rst_n",
+        "geometry": {
+          "x": 395,
+          "y": 510,
+          "width": 50,
+          "height": 30
+        }
+      },
+      {
+        "id": "93",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_period[CNT_W-1:0]",
+        "geometry": {
+          "x": 995,
+          "y": 1430,
+          "width": 150,
+          "height": 30
+        }
+      },
+      {
+        "id": "96",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "running[i]",
+        "geometry": {
+          "x": 565,
+          "y": 500,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "98",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "start_accepted",
+        "geometry": {
+          "x": 565,
+          "y": 530,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "100",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "tick_enable",
+        "geometry": {
+          "x": 525,
+          "y": 610,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "102",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_period[CNT_W-1:0]",
+        "geometry": {
+          "x": 495,
+          "y": 565,
+          "width": 150,
+          "height": 30
+        }
+      },
+      {
+        "id": "104",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "period_boundary",
+        "geometry": {
+          "x": 895,
+          "y": 520,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "106",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "period_boundary",
+        "geometry": {
+          "x": 505,
+          "y": 660,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "108",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_phase[CNT_W-1:0]",
+        "geometry": {
+          "x": 995,
+          "y": 1460,
+          "width": 150,
+          "height": 30
+        }
+      },
+      {
+        "id": "110",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_width[CNT_W-1:0]",
+        "geometry": {
+          "x": 995,
+          "y": 1490,
+          "width": 150,
+          "height": 30
+        }
+      },
+      {
+        "id": "113",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_phase[CNT_W-1:0]",
+        "geometry": {
+          "x": 896.6799999999998,
+          "y": 605,
+          "width": 150,
+          "height": 30
+        }
+      },
+      {
+        "id": "115",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_width[CNT_W-1:0]",
+        "geometry": {
+          "x": 895,
+          "y": 650,
+          "width": 150,
+          "height": 30
+        }
+      },
+      {
+        "id": "117",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "period_count[CNT_W-1:0]",
+        "geometry": {
+          "x": 894.2800000000002,
+          "y": 560,
+          "width": 150,
+          "height": 30
+        }
+      },
+      {
+        "id": "119",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "pulse_active",
+        "geometry": {
+          "x": 1185,
+          "y": 540,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "121",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "period_boundary",
+        "geometry": {
+          "x": 1035,
+          "y": 1040,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "123",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_polarity",
+        "geometry": {
+          "x": 995,
+          "y": 1520,
+          "width": 110,
+          "height": 30
+        }
+      },
+      {
+        "id": "125",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_idle_level",
+        "geometry": {
+          "x": 995,
+          "y": 1550,
+          "width": 120,
+          "height": 30
+        }
+      },
+      {
+        "id": "127",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_polarity",
+        "geometry": {
+          "x": 1075,
+          "y": 788,
+          "width": 110,
+          "height": 30
+        }
+      },
+      {
+        "id": "129",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "active_idle_level",
+        "geometry": {
+          "x": 1075,
+          "y": 818,
+          "width": 120,
+          "height": 30
+        }
+      },
+      {
+        "id": "133",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "running[i]",
+        "geometry": {
+          "x": 1105,
+          "y": 745,
+          "width": 60,
+          "height": 40
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "3",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 34,
+            "y": 1130.5
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 1130
+          }
+        }
+      },
+      {
+        "id": "5",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "x": -0.0513,
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 30,
+            "y": 1053
+          },
+          "targetPoint": {
+            "x": 935,
+            "y": 1100
+          },
+          "waypoints": [
+            {
+              "x": 935,
+              "y": 1050
+            }
+          ]
+        }
+      },
+      {
+        "id": "7",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "55",
+        "target_label": "Channel FSM",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 35,
+            "y": 900
+          },
+          "targetPoint": {
+            "x": 275,
+            "y": 902.5
+          }
+        }
+      },
+      {
+        "id": "9",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "55",
+        "target_label": "Channel FSM",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 35,
+            "y": 948
+          },
+          "targetPoint": {
+            "x": 275,
+            "y": 948
+          }
+        }
+      },
+      {
+        "id": "11",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 35,
+            "y": 1181
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 1181
+          }
+        }
+      },
+      {
+        "id": "13",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 35,
+            "y": 1222
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 1220
+          }
+        }
+      },
+      {
+        "id": "15",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 35,
+            "y": 1262
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 1260
+          }
+        }
+      },
+      {
+        "id": "17",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 35,
+            "y": 1302
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 1301
+          }
+        }
+      },
+      {
+        "id": "19",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 35,
+            "y": 1342
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 1341
+          }
+        }
+      },
+      {
+        "id": "21",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 35,
+            "y": 1382
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 1380
+          }
+        }
+      },
+      {
+        "id": "23",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 35,
+            "y": 1422
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 1420
+          }
+        }
+      },
+      {
+        "id": "25",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 35,
+            "y": 1461
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 1460
+          }
+        }
+      },
+      {
+        "id": "27",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "55",
+        "source_label": "Channel FSM",
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 1475,
+            "y": 879
+          },
+          "targetPoint": {
+            "x": 1674,
+            "y": 879
+          }
+        }
+      },
+      {
+        "id": "29",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "59",
+        "source_label": "graphic_shape",
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 1475,
+            "y": 920
+          },
+          "targetPoint": {
+            "x": 1674,
+            "y": 920
+          }
+        }
+      },
+      {
+        "id": "31",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "49",
+        "source_label": "Shadow Apply Controller",
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 1475,
+            "y": 1170
+          },
+          "targetPoint": {
+            "x": 1674,
+            "y": 1170
+          }
+        }
+      },
+      {
+        "id": "33",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 845,
+            "y": 730
+          },
+          "targetPoint": {
+            "x": 1674.5,
+            "y": 730
+          }
+        }
+      },
+      {
+        "id": "35",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "49",
+        "source_label": "Shadow Apply Controller",
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 1005,
+            "y": 1217
+          },
+          "targetPoint": {
+            "x": 1674,
+            "y": 1217
+          }
+        }
+      },
+      {
+        "id": "37",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "130",
+        "source_label": "Polarity & Idle Output Control",
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 1475,
+            "y": 805.5
+          },
+          "targetPoint": {
+            "x": 1675,
+            "y": 806.5
+          }
+        }
+      },
+      {
+        "id": "41",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 464.99999999999955,
+            "y": 1152.98
+          },
+          "targetPoint": {
+            "x": 645,
+            "y": 1152.5900000000001
+          }
+        }
+      },
+      {
+        "id": "43",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 465,
+            "y": 1231
+          },
+          "targetPoint": {
+            "x": 645,
+            "y": 1231
+          }
+        }
+      },
+      {
+        "id": "45",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 465,
+            "y": 1313
+          },
+          "targetPoint": {
+            "x": 645,
+            "y": 1313
+          }
+        }
+      },
+      {
+        "id": "47",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 765,
+            "y": 1185.5
+          },
+          "targetPoint": {
+            "x": 875,
+            "y": 1187
+          }
+        }
+      },
+      {
+        "id": "51",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "49",
+        "source_label": "Shadow Apply Controller",
+        "target_id": "50",
+        "target_label": "Active Configuration Registers",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 865,
+            "y": 1260
+          },
+          "targetPoint": {
+            "x": 915,
+            "y": 1210
+          }
+        }
+      },
+      {
+        "id": "52",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "39",
+        "source_label": "Pending Configuration Registers",
+        "target_id": "50",
+        "target_label": "Active Configuration Registers",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 705,
+            "y": 1310
+          },
+          "targetPoint": {
+            "x": 755,
+            "y": 1260
+          }
+        }
+      },
+      {
+        "id": "56",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 975,
+            "y": 920
+          },
+          "targetPoint": {
+            "x": 975,
+            "y": 1100
+          }
+        }
+      },
+      {
+        "id": "58",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "55",
+        "source_label": "Channel FSM",
+        "target_id": "59",
+        "target_label": "graphic_shape",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 475,
+            "y": 918
+          },
+          "targetPoint": {
+            "x": 1674,
+            "y": 920
+          }
+        }
+      },
+      {
+        "id": "60",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "50",
+        "source_label": "Active Configuration Registers",
+        "target_id": "55",
+        "target_label": "Channel FSM",
+        "labels": [],
+        "geometry": {
+          "x": 0.3767,
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 835,
+            "y": 1390
+          },
+          "targetPoint": {
+            "x": 485,
+            "y": 970
+          },
+          "waypoints": [
+            {
+              "x": 835,
+              "y": 1370
+            },
+            {
+              "x": 835,
+              "y": 970.22
+            }
+          ]
+        }
+      },
+      {
+        "id": "64",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "80",
+        "source_label": "graphic_shape",
+        "target_id": "63",
+        "target_label": "Mode Control & Repeat Counter",
+        "labels": [],
+        "geometry": {
+          "x": -0.6558,
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 845,
+            "y": 1010
+          },
+          "targetPoint": {
+            "x": 465,
+            "y": 800
+          }
+        }
+      },
+      {
+        "id": "66",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 995,
+            "y": 1364.8229999999999
+          },
+          "targetPoint": {
+            "x": 1114.88,
+            "y": 1365
+          }
+        }
+      },
+      {
+        "id": "68",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 995,
+            "y": 1395
+          },
+          "targetPoint": {
+            "x": 1115,
+            "y": 1395
+          }
+        }
+      },
+      {
+        "id": "70",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 475,
+            "y": 735
+          },
+          "targetPoint": {
+            "x": 595,
+            "y": 735
+          }
+        }
+      },
+      {
+        "id": "72",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 475,
+            "y": 770
+          },
+          "targetPoint": {
+            "x": 595,
+            "y": 770
+          }
+        }
+      },
+      {
+        "id": "74",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "63",
+        "source_label": "Mode Control & Repeat Counter",
+        "target_id": "55",
+        "target_label": "Channel FSM",
+        "labels": [],
+        "geometry": {
+          "x": -0.7652,
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 675,
+            "y": 890
+          },
+          "targetPoint": {
+            "x": 495,
+            "y": 870
+          },
+          "waypoints": [
+            {
+              "x": 955,
+              "y": 810
+            },
+            {
+              "x": 955,
+              "y": 860
+            }
+          ]
+        }
+      },
+      {
+        "id": "76",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 995,
+            "y": 1425
+          },
+          "targetPoint": {
+            "x": 1115,
+            "y": 1425
+          }
+        }
+      },
+      {
+        "id": "79",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "55",
+        "source_label": "Channel FSM",
+        "target_id": "80",
+        "target_label": "graphic_shape",
+        "labels": [],
+        "geometry": {
+          "x": -0.6783,
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 435,
+            "y": 847
+          },
+          "targetPoint": {
+            "x": 595,
+            "y": 810
+          }
+        }
+      },
+      {
+        "id": "81",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "80",
+        "source_label": "graphic_shape",
+        "target_id": "78",
+        "target_label": "Prescaler",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 475,
+            "y": 780
+          },
+          "targetPoint": {
+            "x": 525,
+            "y": 730
+          }
+        }
+      },
+      {
+        "id": "83",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "78",
+        "target_label": "Prescaler",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 215,
+            "y": 635
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 635
+          }
+        }
+      },
+      {
+        "id": "85",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "78",
+        "target_label": "Prescaler",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 225,
+            "y": 600
+          },
+          "targetPoint": {
+            "x": 335,
+            "y": 590
+          }
+        }
+      },
+      {
+        "id": "87",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "78",
+        "target_label": "Prescaler",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 395,
+            "y": 510
+          },
+          "targetPoint": {
+            "x": 395,
+            "y": 548.5699999999999
+          }
+        }
+      },
+      {
+        "id": "89",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "90",
+        "source_label": "rst_n",
+        "target_id": "91",
+        "target_label": "graphic_shape",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 435,
+            "y": 505
+          },
+          "targetPoint": {
+            "x": 435,
+            "y": 545
+          }
+        }
+      },
+      {
+        "id": "92",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 995,
+            "y": 1455
+          },
+          "targetPoint": {
+            "x": 1115,
+            "y": 1455
+          }
+        }
+      },
+      {
+        "id": "95",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 555,
+            "y": 530
+          },
+          "targetPoint": {
+            "x": 645,
+            "y": 530
+          }
+        }
+      },
+      {
+        "id": "97",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 555,
+            "y": 560
+          },
+          "targetPoint": {
+            "x": 645,
+            "y": 560
+          }
+        }
+      },
+      {
+        "id": "99",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "78",
+        "source_label": "Prescaler",
+        "target_id": "94",
+        "target_label": "Period Counter",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 515,
+            "y": 632.5
+          },
+          "targetPoint": {
+            "x": 615,
+            "y": 570
+          }
+        }
+      },
+      {
+        "id": "101",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "102",
+        "source_label": "active_period[CNT_W-1:0]",
+        "target_id": "102",
+        "target_label": "active_period[CNT_W-1:0]",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 505,
+            "y": 595
+          },
+          "targetPoint": {
+            "x": 625,
+            "y": 595
+          }
+        }
+      },
+      {
+        "id": "103",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "94",
+        "source_label": "Period Counter",
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 865,
+            "y": 550
+          },
+          "targetPoint": {
+            "x": 985,
+            "y": 550
+          }
+        }
+      },
+      {
+        "id": "105",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 475,
+            "y": 690
+          },
+          "targetPoint": {
+            "x": 595,
+            "y": 690
+          }
+        }
+      },
+      {
+        "id": "107",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 995,
+            "y": 1485
+          },
+          "targetPoint": {
+            "x": 1115,
+            "y": 1485
+          }
+        }
+      },
+      {
+        "id": "109",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 995,
+            "y": 1515
+          },
+          "targetPoint": {
+            "x": 1115,
+            "y": 1515
+          }
+        }
+      },
+      {
+        "id": "112",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 906.6799999999998,
+            "y": 630
+          },
+          "targetPoint": {
+            "x": 1054.9999999999995,
+            "y": 630.36
+          }
+        }
+      },
+      {
+        "id": "114",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "111",
+        "target_label": "Phase & Width Comparator",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 905,
+            "y": 675
+          },
+          "targetPoint": {
+            "x": 1025,
+            "y": 675
+          }
+        }
+      },
+      {
+        "id": "116",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 874.2800000000002,
+            "y": 590
+          },
+          "targetPoint": {
+            "x": 1055.0000000000005,
+            "y": 591.04
+          }
+        }
+      },
+      {
+        "id": "118",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "130",
+        "target_label": "Polarity & Idle Output Control",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 1175,
+            "y": 570
+          },
+          "targetPoint": {
+            "x": 1275,
+            "y": 570
+          },
+          "waypoints": [
+            {
+              "x": 1255,
+              "y": 570
+            }
+          ]
+        }
+      },
+      {
+        "id": "120",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "49",
+        "target_label": "Shadow Apply Controller",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 1010,
+            "y": 1010
+          },
+          "targetPoint": {
+            "x": 1005,
+            "y": 1120
+          }
+        }
+      },
+      {
+        "id": "122",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 995,
+            "y": 1545
+          },
+          "targetPoint": {
+            "x": 1115,
+            "y": 1545
+          }
+        }
+      },
+      {
+        "id": "124",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 995,
+            "y": 1575
+          },
+          "targetPoint": {
+            "x": 1115,
+            "y": 1575
+          }
+        }
+      },
+      {
+        "id": "126",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 1075,
+            "y": 813
+          },
+          "targetPoint": {
+            "x": 1195,
+            "y": 813
+          }
+        }
+      },
+      {
+        "id": "128",
+        "parent": "1",
+        "kind": "floating_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": null,
+        "target_label": null,
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 1075,
+            "y": 843
+          },
+          "targetPoint": {
+            "x": 1195,
+            "y": 843
+          }
+        }
+      },
+      {
+        "id": "132",
+        "parent": "1",
+        "kind": "input_or_branch_wire",
+        "source_id": null,
+        "source_label": null,
+        "target_id": "130",
+        "target_label": "Polarity & Idle Output Control",
+        "labels": [],
+        "geometry": {
+          "width": 50,
+          "height": 50,
+          "relative": true,
+          "sourcePoint": {
+            "x": 1035,
+            "y": 782.25
+          },
+          "targetPoint": {
+            "x": 1115,
+            "y": 800
+          },
+          "waypoints": [
+            {
+              "x": 1035,
+              "y": 920
+            },
+            {
+              "x": 1035,
+              "y": 782.25
+            }
+          ]
+        }
+      }
+    ],
+    "extracted_signal_labels": [
+      "active_div[CNT_W-1:0]",
+      "active_idle_level",
+      "active_load",
+      "active_mode[1:0]",
+      "active_period[CNT_W-1:0]",
+      "active_phase[CNT_W-1:0]",
+      "active_polarity",
+      "active_repeat[CNT_W-1:0]",
+      "active_valid",
+      "active_width[CNT_W-1:0]",
+      "apply_pulse[i]",
+      "cfg_div[CNT_W-1:0]",
+      "cfg_idle_level",
+      "cfg_mode[1:0]",
+      "cfg_period[CNT_W-1:0]",
+      "cfg_phase[CNT_W-1:0]",
+      "cfg_polarity",
+      "cfg_repeat[CNT_W-1:0]",
+      "cfg_valid",
+      "cfg_width[CNT_W-1:0]",
+      "cfg_write_sel[i]",
+      "clk",
+      "config_error_event[i]",
+      "done_even[i]",
+      "pending_cfg(8 fields)",
+      "pending_period[CNT_W-1:0]",
+      "pending_phase[CNT_W-1:0]",
+      "pending_width[CNT_W-1:0]",
+      "period_boundary",
+      "period_count[CNT_W-1:0]",
+      "pulse_active",
+      "pwm_out[i]",
+      "ready[i]",
+      "rst_n",
+      "running[i]",
+      "sequence_done",
+      "start_accepted",
+      "start_pulse[i]",
+      "stop_pulse[i]",
+      "tick_enable",
+      "update_pending[i]"
+    ],
+    "warnings": [
+      "33 wire(s) have neither explicit source nor target mxCell ID (point-based routing).",
+      "Standalone XML uses default internal diagram tab name \"Page-1\" instead of \"PWM_Channel_Array\"."
+    ],
+    "sha256": "b2cb116f63ad86ba86fdd0d9a24b40ba939689baeb1af0bdf1ca44aa250ee2c6",
+    "master_tab_parity": true
+  }
+}

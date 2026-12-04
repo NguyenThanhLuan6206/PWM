@@ -1,0 +1,1186 @@
+{
+  "schema_version": "1.0",
+  "stage": "03_design_ir",
+  "artifact": "module_list.json",
+  "generated_at": "2026-12-04T09:42:00.000Z",
+  "top_module": "pwm_core",
+  "total_modules": 6,
+  "hierarchy": {
+    "top_module_id": "MOD-00",
+    "top_module": "pwm_core",
+    "children": [
+      {
+        "instance_name": "u_config_decoder",
+        "module_id": "MOD-01",
+        "module_name": "pwm_config_decoder",
+        "count": 1
+      },
+      {
+        "instance_name": "u_command_controller",
+        "module_id": "MOD-02",
+        "module_name": "pwm_command_controller",
+        "count": 1
+      },
+      {
+        "instance_name": "gen_ch[0..N_CH-1].u_pwm_channel",
+        "module_id": "MOD-03",
+        "module_name": "pwm_channel",
+        "count": "N_CH"
+      },
+      {
+        "instance_name": "u_status_aggregation",
+        "module_id": "MOD-04",
+        "module_name": "pwm_status_aggregation",
+        "count": 1
+      },
+      {
+        "instance_name": "u_interrupt_controller",
+        "module_id": "MOD-05",
+        "module_name": "pwm_interrupt_controller",
+        "count": 1
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "MOD-00",
+      "name": "pwm_core",
+      "file": "pwm_core.sv",
+      "kind": "structural_top",
+      "instance_name": "pwm_core",
+      "instance_count": 1,
+      "parent": null,
+      "role": "Purely structural top-level wrapper (RULE-02) instantiating pwm_config_decoder, pwm_command_controller, N_CH pwm_channel array, pwm_status_aggregation, and pwm_interrupt_controller.",
+      "parameters": [
+        {
+          "name": "N_CH",
+          "type": "int",
+          "default": 8,
+          "expression": null,
+          "description": "Number of PWM channels instantiated in the IP."
+        },
+        {
+          "name": "CNT_W",
+          "type": "int",
+          "default": 32,
+          "expression": null,
+          "description": "Bit-width of the timer counters and timing configuration signals."
+        },
+        {
+          "name": "CH_ID_W",
+          "type": "int",
+          "default": 3,
+          "expression": "(N_CH > 1) ? $clog2(N_CH) : 1",
+          "description": "Bit-width required to select a channel, derived from N_CH."
+        }
+      ],
+      "port_count": 24,
+      "ports": [
+        {
+          "id": "MOD-00-P01",
+          "signal_id": "SIG-TOP-01",
+          "name": "clk",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "group": "clock_reset",
+          "description": "Clock signal."
+        },
+        {
+          "id": "MOD-00-P02",
+          "signal_id": "SIG-TOP-02",
+          "name": "rst_n",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "group": "clock_reset",
+          "description": "Active low reset signal."
+        },
+        {
+          "id": "MOD-00-P03",
+          "signal_id": "SIG-TOP-03",
+          "name": "cfg_we",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "group": "configuration",
+          "description": "Configuration write enable signal."
+        },
+        {
+          "id": "MOD-00-P04",
+          "signal_id": "SIG-TOP-04",
+          "name": "cfg_ch_id",
+          "direction": "input",
+          "width": "CH_ID_W",
+          "sv_type": "logic",
+          "group": "configuration",
+          "description": "Target channel ID to configure (0 to N_CH-1)."
+        },
+        {
+          "id": "MOD-00-P05",
+          "signal_id": "SIG-TOP-05",
+          "name": "cfg_period",
+          "direction": "input",
+          "width": "CNT_W",
+          "sv_type": "logic",
+          "group": "configuration",
+          "description": "PWM period in timer ticks."
+        },
+        {
+          "id": "MOD-00-P06",
+          "signal_id": "SIG-TOP-06",
+          "name": "cfg_width",
+          "direction": "input",
+          "width": "CNT_W",
+          "sv_type": "logic",
+          "group": "configuration",
+          "description": "Active pulse width in timer ticks."
+        },
+        {
+          "id": "MOD-00-P07",
+          "signal_id": "SIG-TOP-07",
+          "name": "cfg_phase",
+          "direction": "input",
+          "width": "CNT_W",
+          "sv_type": "logic",
+          "group": "configuration",
+          "description": "Phase delay in timer ticks."
+        },
+        {
+          "id": "MOD-00-P08",
+          "signal_id": "SIG-TOP-08",
+          "name": "cfg_div",
+          "direction": "input",
+          "width": "CNT_W",
+          "sv_type": "logic",
+          "group": "configuration",
+          "description": "Clock prescaler divider (divides clk by cfg_div + 1)."
+        },
+        {
+          "id": "MOD-00-P09",
+          "signal_id": "SIG-TOP-09",
+          "name": "cfg_mode",
+          "direction": "input",
+          "width": "2",
+          "sv_type": "logic",
+          "group": "configuration",
+          "description": "Operation mode selection:; 00: Continuous; 01: One-shot; 10: Burst; 11: Reserved / Invalid"
+        },
+        {
+          "id": "MOD-00-P10",
+          "signal_id": "SIG-TOP-10",
+          "name": "cfg_repeat",
+          "direction": "input",
+          "width": "CNT_W",
+          "sv_type": "logic",
+          "group": "configuration",
+          "description": "Number of PWM periods in Burst Mode."
+        },
+        {
+          "id": "MOD-00-P11",
+          "signal_id": "SIG-TOP-11",
+          "name": "cfg_polarity",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "group": "configuration",
+          "description": "Output active polarity:; 0: Active-high; 1: Active-low"
+        },
+        {
+          "id": "MOD-00-P12",
+          "signal_id": "SIG-TOP-12",
+          "name": "cfg_idle_level",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "group": "configuration",
+          "description": "Output level when channel is idle/stopped:; 0: Logic Low; 1: Logic High"
+        },
+        {
+          "id": "MOD-00-P13",
+          "signal_id": "SIG-TOP-13",
+          "name": "cmd_ch_mask",
+          "direction": "input",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "group": "command",
+          "description": "Channel selection bitmask:; Bit i = 1: Target Channel i; Bit i = 0: Ignore Channel i"
+        },
+        {
+          "id": "MOD-00-P14",
+          "signal_id": "SIG-TOP-14",
+          "name": "cmd_apply",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "group": "command",
+          "description": "Configuration apply command (Pending → Active)."
+        },
+        {
+          "id": "MOD-00-P15",
+          "signal_id": "SIG-TOP-15",
+          "name": "cmd_start",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "group": "command",
+          "description": "Channel start command."
+        },
+        {
+          "id": "MOD-00-P16",
+          "signal_id": "SIG-TOP-16",
+          "name": "cmd_stop",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "group": "command",
+          "description": "Channel stop command."
+        },
+        {
+          "id": "MOD-00-P17",
+          "signal_id": "SIG-TOP-17",
+          "name": "irq_enable",
+          "direction": "input",
+          "width": "2*N_CH",
+          "sv_type": "logic",
+          "group": "interrupt",
+          "description": "Interrupt enable mask:; Bit k = 1: Enable interrupt k; Bit k = 0: Mask interrupt k"
+        },
+        {
+          "id": "MOD-00-P18",
+          "signal_id": "SIG-TOP-18",
+          "name": "irq_eoi",
+          "direction": "input",
+          "width": "2*N_CH",
+          "sv_type": "logic",
+          "group": "interrupt",
+          "description": "End-of-Interrupt clear mask:; Bit k = 1: Clear irq_status[k]"
+        },
+        {
+          "id": "MOD-00-P19",
+          "signal_id": "SIG-TOP-19",
+          "name": "irq",
+          "direction": "output",
+          "width": "1",
+          "sv_type": "logic",
+          "group": "interrupt",
+          "description": "Global interrupt output:; 1: Enabled interrupt pending; 0: No active interrupt"
+        },
+        {
+          "id": "MOD-00-P20",
+          "signal_id": "SIG-TOP-20",
+          "name": "irq_status",
+          "direction": "output",
+          "width": "2*N_CH",
+          "sv_type": "logic",
+          "group": "interrupt",
+          "description": "Sticky interrupt status vector:; [N_CH-1:0]: Channel Done; [2*N_CH-1:N_CH]: Configuration Error"
+        },
+        {
+          "id": "MOD-00-P21",
+          "signal_id": "SIG-TOP-21",
+          "name": "pwm_out",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "group": "pwm_output_status",
+          "description": "Modulated PWM output signals for channels [N_CH-1:0]."
+        },
+        {
+          "id": "MOD-00-P22",
+          "signal_id": "SIG-TOP-22",
+          "name": "ch_ready",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "group": "pwm_output_status",
+          "description": "Bit i is 1 when Channel i holds a valid Active Configuration, is currently IDLE, and is ready to accept cmd_start."
+        },
+        {
+          "id": "MOD-00-P23",
+          "signal_id": "SIG-TOP-23",
+          "name": "ch_running",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "group": "pwm_output_status",
+          "description": "Bit i is 1 when Channel i is actively generating PWM waveforms."
+        },
+        {
+          "id": "MOD-00-P24",
+          "signal_id": "SIG-TOP-24",
+          "name": "ch_update_pending",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "group": "pwm_output_status",
+          "description": "Bit i is 1 when Channel i has an accepted cmd_apply request waiting for the current Period Boundary to take effect."
+        }
+      ],
+      "internal_block_count": 0,
+      "internal_blocks": [],
+      "registers_owned": [],
+      "fsms_owned": [
+        "FSM-00"
+      ],
+      "applicable_coding_rules": [
+        "RULE-01",
+        "RULE-02",
+        "RULE-05",
+        "RULE-06",
+        "RULE-07",
+        "RULE-08",
+        "RULE-19",
+        "RULE-24",
+        "RULE-27",
+        "RULE-35"
+      ],
+      "traceability": {
+        "sheet_id": "SCH-01",
+        "source_sheet": "inputs/design/Block_diagram.xml",
+        "spec_section": "6.1",
+        "shard_file": "02_extract/shards/mod_pwm_core.json",
+        "drawio_block_count": 12,
+        "drawio_wire_count": 35
+      }
+    },
+    {
+      "id": "MOD-01",
+      "name": "pwm_config_decoder",
+      "file": "pwm_config_decoder.sv",
+      "kind": "combinational",
+      "instance_name": "u_config_decoder",
+      "instance_count": 1,
+      "parent": "pwm_core",
+      "role": "The Configuration Decoder (pwm_config_decoder) decodes the global configuration write-enable (cfg_we) and target channel address (cfg_ch_id) into a mutually exclusive, one-hot per-channel write-select vector (cfg_write_sel[N_CH-1:0]) routed to the PWM Channel Array.",
+      "parameters": [
+        {
+          "name": "N_CH",
+          "description": "Number of PWM channels (default 8)."
+        },
+        {
+          "name": "CH_ID_W",
+          "description": "Channel ID bit-width, derived as (N_CH > 1) ? $clog2(N_CH) : 1 (default 3 for N_CH = 8)."
+        }
+      ],
+      "port_count": 3,
+      "ports": [
+        {
+          "id": "MOD-01-P01",
+          "name": "cfg_we",
+          "spec_port_label": "cfg_we",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Level-sensitive global configuration write enable."
+        },
+        {
+          "id": "MOD-01-P02",
+          "name": "cfg_ch_id",
+          "spec_port_label": "cfg_ch_id",
+          "direction": "input",
+          "width": "CH_ID_W",
+          "sv_type": "logic",
+          "description": "Target channel index (0 to N_CH-1)."
+        },
+        {
+          "id": "MOD-01-P03",
+          "name": "cfg_write_sel",
+          "spec_port_label": "cfg_write_sel",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "One-hot per-channel write-enable vector (cfg_write_sel[i] = 1 selects Channel i for pending configuration write)."
+        }
+      ],
+      "internal_block_count": 3,
+      "internal_blocks": [
+        {
+          "id": "MOD-01-BLK-01",
+          "name": "Range Check Comparator",
+          "details": [
+            "id_valid = (int'(cfg_ch_id) < N_CH)"
+          ]
+        },
+        {
+          "id": "MOD-01-BLK-02",
+          "name": "Write Enable Qualification (AND Gate)",
+          "details": [
+            "decode_en = cfg_we && id_valid"
+          ]
+        },
+        {
+          "id": "MOD-01-BLK-03",
+          "name": "One-Hot Decoder (`CH_ID_W : N_CH`)",
+          "details": [
+            "Default assignment: cfg_write_sel = '0 (prevents latch inference)."
+          ]
+        }
+      ],
+      "registers_owned": [],
+      "fsms_owned": [
+        "FSM-02"
+      ],
+      "applicable_coding_rules": [
+        "RULE-01",
+        "RULE-05",
+        "RULE-06",
+        "RULE-07",
+        "RULE-08",
+        "RULE-15",
+        "RULE-19",
+        "RULE-24",
+        "RULE-25",
+        "RULE-35"
+      ],
+      "traceability": {
+        "sheet_id": "SCH-05",
+        "source_sheet": "inputs/design/pwm_config_decoder.xml",
+        "spec_section": "6.4",
+        "shard_file": "02_extract/shards/mod_pwm_config_decoder.json",
+        "drawio_block_count": 8,
+        "drawio_wire_count": 7
+      }
+    },
+    {
+      "id": "MOD-02",
+      "name": "pwm_command_controller",
+      "file": "pwm_command_controller.sv",
+      "kind": "sequential",
+      "instance_name": "u_command_controller",
+      "instance_count": 1,
+      "parent": "pwm_core",
+      "role": "The Command Controller processes external command inputs (cmd_apply, cmd_start, cmd_stop) and the channel selection bitmask (cmd_ch_mask[N_CH-1:0]) to generate synchronous, single-cycle per-channel command pulses (apply_pulse, start_pulse, stop_pulse) for the PWM Channel Array.",
+      "parameters": [
+        {
+          "name": "N_CH",
+          "description": "Number of PWM channels (default 8)."
+        }
+      ],
+      "port_count": 9,
+      "ports": [
+        {
+          "id": "MOD-02-P01",
+          "name": "clk",
+          "spec_port_label": "clk",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "System clock signal."
+        },
+        {
+          "id": "MOD-02-P02",
+          "name": "rst_n",
+          "spec_port_label": "rst_n",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Active-low reset signal."
+        },
+        {
+          "id": "MOD-02-P03",
+          "name": "cmd_apply",
+          "spec_port_label": "cmd_apply",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Rising-edge triggered configuration apply command (Pending $\\rightarrow$ Active)."
+        },
+        {
+          "id": "MOD-02-P04",
+          "name": "cmd_start",
+          "spec_port_label": "cmd_start",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Rising-edge triggered channel start command."
+        },
+        {
+          "id": "MOD-02-P05",
+          "name": "cmd_stop",
+          "spec_port_label": "cmd_stop",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Rising-edge triggered channel stop command."
+        },
+        {
+          "id": "MOD-02-P06",
+          "name": "cmd_ch_mask",
+          "spec_port_label": "cmd_ch_mask",
+          "direction": "input",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Channel target bitmask (Bit i = 1: target Channel i, Bit i = 0: ignore Channel i)."
+        },
+        {
+          "id": "MOD-02-P07",
+          "name": "apply_pulse",
+          "spec_port_label": "apply_pulse",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Per-channel 1-cycle configuration apply trigger pulse vector (apply_pulse[N_CH-1:0])."
+        },
+        {
+          "id": "MOD-02-P08",
+          "name": "start_pulse",
+          "spec_port_label": "start_pulse",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Per-channel 1-cycle start trigger pulse vector (start_pulse[N_CH-1:0])."
+        },
+        {
+          "id": "MOD-02-P09",
+          "name": "stop_pulse",
+          "spec_port_label": "stop_pulse",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Per-channel 1-cycle stop trigger pulse vector (stop_pulse[N_CH-1:0])."
+        }
+      ],
+      "internal_block_count": 3,
+      "internal_blocks": [
+        {
+          "id": "MOD-02-BLK-01",
+          "name": "Delayed Input Registers (1-Bit D Flip-Flops)",
+          "details": [
+            "On !rst_n: cmd_apply_d <= 1'b0, cmd_start_d <= 1'b0, cmd_stop_d <= 1'b0."
+          ]
+        },
+        {
+          "id": "MOD-02-BLK-02",
+          "name": "Rising-Edge Detectors",
+          "details": [
+            "apply_edge = cmd_apply & ~cmd_apply_d"
+          ]
+        },
+        {
+          "id": "MOD-02-BLK-03",
+          "name": "Priority Gating & Channel Mask Distribution",
+          "details": [
+            "apply_pulse[N_CH-1:0] = {N_CH{apply_edge}} & cmd_ch_mask[N_CH-1:0]"
+          ]
+        }
+      ],
+      "registers_owned": [],
+      "fsms_owned": [
+        "FSM-01"
+      ],
+      "applicable_coding_rules": [
+        "RULE-01",
+        "RULE-03",
+        "RULE-05",
+        "RULE-06",
+        "RULE-07",
+        "RULE-08",
+        "RULE-09",
+        "RULE-10",
+        "RULE-11",
+        "RULE-15",
+        "RULE-24",
+        "RULE-27",
+        "RULE-35"
+      ],
+      "traceability": {
+        "sheet_id": "SCH-02",
+        "source_sheet": "inputs/design/Command_Controller.xml",
+        "spec_section": "6.2",
+        "shard_file": "02_extract/shards/mod_pwm_command_controller.json",
+        "drawio_block_count": 15,
+        "drawio_wire_count": 30
+      }
+    },
+    {
+      "id": "MOD-03",
+      "name": "pwm_channel",
+      "file": "pwm_channel.sv",
+      "kind": "sequential",
+      "instance_name": "gen_ch[i].u_pwm_channel",
+      "instance_count": "N_CH",
+      "parent": "pwm_core",
+      "role": "The PWM Array Top (pwm_core) is the purely structural top-level wrapper of PWM_CORE. It instantiates an array of N_CH identical, independent PWM Channel modules (pwm_channel, indexed i = 0 to N_CH-1) and interconnects them with the four shared peripheral submodules: - Configuration Decoder (pwm_config_decoder): Decodes cfg_we and cfg_ch_id into one-hot cfg_write_sel[N_CH-1:0]. - Command Controller (pwm_command_controller): Converts rising edges on cmd_apply, cmd_start, and cmd_stop qualified by cmd_ch_mask into per-channel 1-cycle pulses (apply_pulse, start_pulse, stop_pulse). - Status Aggregation (pwm_status_aggregation): Aggregates per-channel ready, running, and update_pending flags into ch_ready, ch_running, and ch_update_pending. - Interrupt Controller (pwm_interrupt_controller): Latches per-channel done_event and config_error_event pulses into sticky irq_status and drives global irq.",
+      "parameters": [
+        {
+          "name": "CNT_W",
+          "description": "Bit-width of timer counters and timing configuration signals (default 32)."
+        }
+      ],
+      "port_count": 20,
+      "ports": [
+        {
+          "id": "MOD-03-P01",
+          "name": "clk",
+          "spec_port_label": "clk",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "System clock signal (shared across all N_CH channels)."
+        },
+        {
+          "id": "MOD-03-P02",
+          "name": "rst_n",
+          "spec_port_label": "rst_n",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Active-low synchronous reset signal (resets all channel registers and counters to 0)."
+        },
+        {
+          "id": "MOD-03-P03",
+          "name": "cfg_write_sel",
+          "spec_port_label": "cfg_write_sel[i]",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "One-hot write enable for Channel i from pwm_config_decoder."
+        },
+        {
+          "id": "MOD-03-P04",
+          "name": "cfg_period",
+          "spec_port_label": "cfg_period",
+          "direction": "input",
+          "width": "CNT_W",
+          "sv_type": "logic",
+          "description": "Shared configuration bus: PWM period in timer ticks."
+        },
+        {
+          "id": "MOD-03-P05",
+          "name": "cfg_width",
+          "spec_port_label": "cfg_width",
+          "direction": "input",
+          "width": "CNT_W",
+          "sv_type": "logic",
+          "description": "Shared configuration bus: active pulse width in timer ticks."
+        },
+        {
+          "id": "MOD-03-P06",
+          "name": "cfg_phase",
+          "spec_port_label": "cfg_phase",
+          "direction": "input",
+          "width": "CNT_W",
+          "sv_type": "logic",
+          "description": "Shared configuration bus: phase delay in timer ticks."
+        },
+        {
+          "id": "MOD-03-P07",
+          "name": "cfg_div",
+          "spec_port_label": "cfg_div",
+          "direction": "input",
+          "width": "CNT_W",
+          "sv_type": "logic",
+          "description": "Shared configuration bus: clock prescaler divider (clk / (DIV + 1))."
+        },
+        {
+          "id": "MOD-03-P08",
+          "name": "cfg_mode",
+          "spec_port_label": "cfg_mode",
+          "direction": "input",
+          "width": "2",
+          "sv_type": "logic",
+          "description": "Shared configuration bus: operation mode (00: Continuous, 01: One-shot, 10: Burst, 11: Invalid)."
+        },
+        {
+          "id": "MOD-03-P09",
+          "name": "cfg_repeat",
+          "spec_port_label": "cfg_repeat",
+          "direction": "input",
+          "width": "CNT_W",
+          "sv_type": "logic",
+          "description": "Shared configuration bus: number of PWM periods in Burst Mode."
+        },
+        {
+          "id": "MOD-03-P10",
+          "name": "cfg_polarity",
+          "spec_port_label": "cfg_polarity",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Shared configuration bus: output polarity (0: Active-high, 1: Active-low)."
+        },
+        {
+          "id": "MOD-03-P11",
+          "name": "cfg_idle_level",
+          "spec_port_label": "cfg_idle_level",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Shared configuration bus: idle/stopped output level (0: Low, 1: High)."
+        },
+        {
+          "id": "MOD-03-P12",
+          "name": "apply_pulse",
+          "spec_port_label": "apply_pulse[i]",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Single-cycle configuration apply trigger for Channel i from pwm_command_controller."
+        },
+        {
+          "id": "MOD-03-P13",
+          "name": "start_pulse",
+          "spec_port_label": "start_pulse[i]",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Single-cycle start trigger for Channel i from pwm_command_controller."
+        },
+        {
+          "id": "MOD-03-P14",
+          "name": "stop_pulse",
+          "spec_port_label": "stop_pulse[i]",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Single-cycle stop trigger for Channel i from pwm_command_controller."
+        },
+        {
+          "id": "MOD-03-P15",
+          "name": "pwm_out",
+          "spec_port_label": "pwm_out[i]",
+          "direction": "output",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Modulated PWM output for Channel i."
+        },
+        {
+          "id": "MOD-03-P16",
+          "name": "ready",
+          "spec_port_label": "ready[i]",
+          "direction": "output",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Channel i ready flag (1 when active_valid == 1 and running[i] == 0)."
+        },
+        {
+          "id": "MOD-03-P17",
+          "name": "running",
+          "spec_port_label": "running[i]",
+          "direction": "output",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Channel i running flag (1 while actively generating PWM waveforms)."
+        },
+        {
+          "id": "MOD-03-P18",
+          "name": "update_pending",
+          "spec_port_label": "update_pending[i]",
+          "direction": "output",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Channel i shadow update pending flag (1 while waiting for period_boundary)."
+        },
+        {
+          "id": "MOD-03-P19",
+          "name": "done_event",
+          "spec_port_label": "done_event[i]",
+          "direction": "output",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Single-cycle Channel Done event pulse to pwm_interrupt_controller (One-shot / Burst completion)."
+        },
+        {
+          "id": "MOD-03-P20",
+          "name": "config_error_event",
+          "spec_port_label": "config_error_event[i]",
+          "direction": "output",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Single-cycle Configuration Error event pulse to pwm_interrupt_controller (invalid apply_pulse[i])."
+        }
+      ],
+      "internal_block_count": 10,
+      "internal_blocks": [
+        {
+          "id": "MOD-03-BLK-01",
+          "name": "Pending Configuration Registers (Sequential)",
+          "details": [
+            "On !rst_n: clears all 8 pending fields (pending_period, pending_width, pending_phase, pending_div, pending_mode, pending_repeat, pending_polarity, pending_idle_level) to '0."
+          ]
+        },
+        {
+          "id": "MOD-03-BLK-02",
+          "name": "Configuration Validator (Combinational)",
+          "details": [
+            "Evaluates hardware legality of the Pending Configuration using overflow-safe (CNT_W + 1)-bit unsigned addition:"
+          ]
+        },
+        {
+          "id": "MOD-03-BLK-03",
+          "name": "Shadow Apply Controller (Sequential + Combinational)",
+          "details": [
+            "Evaluates apply_pulse[i] against cfg_valid and running[i]:"
+          ]
+        },
+        {
+          "id": "MOD-03-BLK-04",
+          "name": "Active Configuration Registers (Sequential)",
+          "details": [
+            "On !rst_n: clears all 8 active shadow fields (active_*) and active_valid <= 1'b0."
+          ]
+        },
+        {
+          "id": "MOD-03-BLK-05",
+          "name": "Channel FSM (Sequential + Combinational)",
+          "details": [
+            "Controls channel execution state (IDLE / READY / RUNNING) using active_valid, start_pulse[i], stop_pulse[i], and sequence_done:"
+          ]
+        },
+        {
+          "id": "MOD-03-BLK-06",
+          "name": "Prescaler (Sequential + Combinational)",
+          "details": [
+            "Maintains PSC_CNT (CNT_W-bit counter). Resets to '0 on !rst_n, !running[i], start_accepted, or when PSC_CNT == active_div; otherwise increments by 1 on each clk."
+          ]
+        },
+        {
+          "id": "MOD-03-BLK-07",
+          "name": "Period Counter (Sequential + Combinational)",
+          "details": [
+            "Maintains PERIOD_CNT (period_count[CNT_W-1:0]). Resets to '0 on !rst_n, !running[i], or start_accepted."
+          ]
+        },
+        {
+          "id": "MOD-03-BLK-08",
+          "name": "Mode Control & Repeat Counter (Sequential + Combinational)",
+          "details": [
+            "Clears REPEAT_CNT <= '0 on !rst_n, !running[i], or start_accepted."
+          ]
+        },
+        {
+          "id": "MOD-03-BLK-09",
+          "name": "Phase & Width Comparator (Combinational)",
+          "details": [
+            "Determines whether the current tick lies inside the active pulse window using overflow-safe (CNT_W + 1)-bit arithmetic:"
+          ]
+        },
+        {
+          "id": "MOD-03-BLK-10",
+          "name": "Polarity & Idle Output Control (Combinational / Registered Output Stage)",
+          "details": [
+            "Drives pwm_out[i]:"
+          ]
+        }
+      ],
+      "registers_owned": [
+        "REG-01",
+        "REG-02",
+        "REG-03",
+        "REG-04",
+        "REG-05",
+        "REG-06",
+        "REG-07",
+        "REG-08",
+        "REG-09",
+        "REG-10",
+        "REG-11",
+        "REG-12",
+        "REG-13",
+        "REG-14",
+        "REG-15"
+      ],
+      "fsms_owned": [
+        "FSM-01",
+        "FSM-02",
+        "FSM-03",
+        "FSM-04"
+      ],
+      "applicable_coding_rules": [
+        "RULE-01",
+        "RULE-03",
+        "RULE-04",
+        "RULE-05",
+        "RULE-06",
+        "RULE-07",
+        "RULE-08",
+        "RULE-09",
+        "RULE-10",
+        "RULE-11",
+        "RULE-12",
+        "RULE-13",
+        "RULE-14",
+        "RULE-15",
+        "RULE-17",
+        "RULE-18",
+        "RULE-20",
+        "RULE-24",
+        "RULE-25",
+        "RULE-26",
+        "RULE-27",
+        "RULE-33",
+        "RULE-34",
+        "RULE-35"
+      ],
+      "traceability": {
+        "sheet_id": "SCH-03",
+        "source_sheet": "inputs/design/PWM_Channel_Array.xml",
+        "spec_section": "6.1",
+        "shard_file": "02_extract/shards/mod_pwm_channel.json",
+        "drawio_block_count": 16,
+        "drawio_wire_count": 59
+      }
+    },
+    {
+      "id": "MOD-04",
+      "name": "pwm_status_aggregation",
+      "file": "pwm_status_aggregation.sv",
+      "kind": "combinational",
+      "instance_name": "u_status_aggregation",
+      "instance_count": 1,
+      "parent": "pwm_core",
+      "role": "The Status Aggregation block collects the per-channel real-time status flags (ready[i], running[i], update_pending[i]) from all N_CH channels in the PWM Channel Array and aggregates them into the top-level N_CH-bit status output vectors (ch_ready, ch_running, ch_update_pending).",
+      "parameters": [
+        {
+          "name": "N_CH",
+          "description": "Number of PWM channels (default 8)."
+        }
+      ],
+      "port_count": 6,
+      "ports": [
+        {
+          "id": "MOD-04-P01",
+          "name": "ready",
+          "spec_port_label": "ready",
+          "direction": "input",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Per-channel ready status inputs (ready[N_CH-1:0]) from PWM Channel Array."
+        },
+        {
+          "id": "MOD-04-P02",
+          "name": "running",
+          "spec_port_label": "running",
+          "direction": "input",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Per-channel running status inputs (running[N_CH-1:0]) from PWM Channel Array."
+        },
+        {
+          "id": "MOD-04-P03",
+          "name": "update_pending",
+          "spec_port_label": "update_pending",
+          "direction": "input",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Per-channel shadow update pending inputs (update_pending[N_CH-1:0]) from PWM Channel Array."
+        },
+        {
+          "id": "MOD-04-P04",
+          "name": "ch_ready",
+          "spec_port_label": "ch_ready",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Top-level aggregated Channel Ready status output vector (ch_ready[N_CH-1:0])."
+        },
+        {
+          "id": "MOD-04-P05",
+          "name": "ch_running",
+          "spec_port_label": "ch_running",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Top-level aggregated Channel Running status output vector (ch_running[N_CH-1:0])."
+        },
+        {
+          "id": "MOD-04-P06",
+          "name": "ch_update_pending",
+          "spec_port_label": "ch_update_pending",
+          "direction": "output",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Top-level aggregated Channel Update Pending status output vector (ch_update_pending[N_CH-1:0])."
+        }
+      ],
+      "internal_block_count": 1,
+      "internal_blocks": [
+        {
+          "id": "MOD-04-BLK-01",
+          "name": "Direct Combinational Mapping",
+          "details": [
+            "For each channel index i (0 to N_CH-1), the block maps channel status bit i directly to bit i of the corresponding top-level status bus:",
+            "ch_ready[N_CH-1:0]          = ready[N_CH-1:0]",
+            "ch_running[N_CH-1:0]        = running[N_CH-1:0]",
+            "ch_update_pending[N_CH-1:0] = update_pending[N_CH-1:0]",
+            "--"
+          ]
+        }
+      ],
+      "registers_owned": [
+        "REG-16"
+      ],
+      "fsms_owned": [],
+      "applicable_coding_rules": [
+        "RULE-01",
+        "RULE-05",
+        "RULE-06",
+        "RULE-07",
+        "RULE-08",
+        "RULE-24",
+        "RULE-25",
+        "RULE-35"
+      ],
+      "traceability": {
+        "sheet_id": "SCH-04",
+        "source_sheet": "inputs/design/Status_Aggregation.xml",
+        "spec_section": "6.3",
+        "shard_file": "02_extract/shards/mod_pwm_status_aggregation.json",
+        "drawio_block_count": 3,
+        "drawio_wire_count": 18
+      }
+    },
+    {
+      "id": "MOD-05",
+      "name": "pwm_interrupt_controller",
+      "file": "pwm_interrupt_controller.sv",
+      "kind": "sequential",
+      "instance_name": "u_interrupt_controller",
+      "instance_count": 1,
+      "parent": "pwm_core",
+      "role": "The Interrupt Controller (pwm_interrupt_controller) collects per-channel single-cycle hardware event pulses (done_event and config_error_event) from the PWM Channel Array, latches them into a 2*N_CH-bit sticky status register (irq_status), applies per-bit software interrupt masking (irq_enable), and aggregates all unmasked pending interrupts onto the single-bit global irq output.",
+      "parameters": [
+        {
+          "name": "N_CH",
+          "description": "Number of PWM channels (default 8). Total interrupt sources = 2*N_CH."
+        }
+      ],
+      "port_count": 8,
+      "ports": [
+        {
+          "id": "MOD-05-P01",
+          "name": "clk",
+          "spec_port_label": "clk",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "System clock signal."
+        },
+        {
+          "id": "MOD-05-P02",
+          "name": "rst_n",
+          "spec_port_label": "rst_n",
+          "direction": "input",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Active-low synchronous reset signal."
+        },
+        {
+          "id": "MOD-05-P03",
+          "name": "done_event",
+          "spec_port_label": "done_event",
+          "direction": "input",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Per-channel Channel Done event pulses (done_event[N_CH-1:0]) from PWM Channel Array (One-shot / Burst completion)."
+        },
+        {
+          "id": "MOD-05-P04",
+          "name": "config_error_event",
+          "spec_port_label": "config_error_event",
+          "direction": "input",
+          "width": "N_CH",
+          "sv_type": "logic",
+          "description": "Per-channel Configuration Error event pulses (config_error_event[N_CH-1:0]) from PWM Channel Array (rejected cmd_apply)."
+        },
+        {
+          "id": "MOD-05-P05",
+          "name": "irq_enable",
+          "spec_port_label": "irq_enable",
+          "direction": "input",
+          "width": "2*N_CH",
+          "sv_type": "logic",
+          "description": "Per-event interrupt enable mask (Bit k = 1: enable interrupt k; Bit k = 0: mask interrupt k)."
+        },
+        {
+          "id": "MOD-05-P06",
+          "name": "irq_eoi",
+          "spec_port_label": "irq_eoi",
+          "direction": "input",
+          "width": "2*N_CH",
+          "sv_type": "logic",
+          "description": "End-of-Interrupt clear mask (Bit k = 1: clear irq_status[k] on posedge clk)."
+        },
+        {
+          "id": "MOD-05-P07",
+          "name": "irq_status",
+          "spec_port_label": "irq_status",
+          "direction": "output",
+          "width": "2*N_CH",
+          "sv_type": "logic",
+          "description": "Sticky interrupt status register output:; [N_CH-1:0]: Channel Done flags (CH 0 .. N_CH-1); [2*N_CH-1:N_CH]: Configuration Error flags (CH 0 .. N_CH-1)"
+        },
+        {
+          "id": "MOD-05-P08",
+          "name": "irq",
+          "spec_port_label": "irq",
+          "direction": "output",
+          "width": "1",
+          "sv_type": "logic",
+          "description": "Global aggregated interrupt output (1 when any enabled bit in irq_status is pending; 0 otherwise)."
+        }
+      ],
+      "internal_block_count": 4,
+      "internal_blocks": [
+        {
+          "id": "MOD-05-BLK-01",
+          "name": "Event Mapping Logic (Combinational)",
+          "details": [
+            "event_vector[2*N_CH-1:0] = {config_error_event[N_CH-1:0], done_event[N_CH-1:0]}"
+          ]
+        },
+        {
+          "id": "MOD-05-BLK-02",
+          "name": "Sticky Interrupt Status Registers (Sequential, Synchronous Active-Low Reset)",
+          "details": [
+            "On posedge clk:"
+          ]
+        },
+        {
+          "id": "MOD-05-BLK-03",
+          "name": "Interrupt Masking Logic (Combinational)",
+          "details": [
+            "masked_irq[2*N_CH-1:0] = irq_status[2*N_CH-1:0] & irq_enable[2*N_CH-1:0]"
+          ]
+        },
+        {
+          "id": "MOD-05-BLK-04",
+          "name": "IRQ Aggregation Logic (Combinational)",
+          "details": [
+            "irq = |masked_irq"
+          ]
+        }
+      ],
+      "registers_owned": [
+        "REG-17"
+      ],
+      "fsms_owned": [
+        "FSM-05"
+      ],
+      "applicable_coding_rules": [
+        "RULE-01",
+        "RULE-03",
+        "RULE-05",
+        "RULE-06",
+        "RULE-07",
+        "RULE-08",
+        "RULE-09",
+        "RULE-10",
+        "RULE-11",
+        "RULE-15",
+        "RULE-24",
+        "RULE-27",
+        "RULE-35"
+      ],
+      "traceability": {
+        "sheet_id": "SCH-06",
+        "source_sheet": "inputs/design/Interrupt_Controller.xml",
+        "spec_section": "6.5",
+        "shard_file": "02_extract/shards/mod_pwm_interrupt_controller.json",
+        "drawio_block_count": 7,
+        "drawio_wire_count": 10
+      }
+    }
+  ]
+}

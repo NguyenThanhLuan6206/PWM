@@ -1,0 +1,391 @@
+{
+  "shard_type": "fsm",
+  "fsm_name": "config_shadow_fsm",
+  "sheet_id": "FSM-02",
+  "functional_group": "Config Validation & Shadow Update (5.1.2, 5.2)",
+  "spec_summary": {
+    "section": "5.2",
+    "title": "Configuration Validation & Shadow Update",
+    "fsm_name": "config_shadow_fsm",
+    "description": "This sub-FSM manages level-based writes (cfg_we) into the Pending Configuration bank, hardware rule checking upon cmd_apply, immediate Active loading when IDLE, and glitch-free Period Boundary shadow loading when RUNNING (FR05).",
+    "assets": [
+      {
+        "alt": "Configuration Validation & Shadow Update FSM",
+        "path": "assets/fsm_png/config_shadow_fsm.png"
+      },
+      {
+        "alt": "Configuration Validation & Shadow Update FSM",
+        "path": "assets/waveform_png/config_shadow_timing.png"
+      }
+    ]
+  },
+  "spec_states": {
+    "section": "5.1.2",
+    "title": "Configuration Validation & Shadow Update States",
+    "states": [
+      {
+        "name": "ST_PEND_LATCH",
+        "description": "Latches cfg_period, cfg_width, cfg_phase, cfg_div, cfg_mode, cfg_repeat, cfg_polarity, and cfg_idle_level into the Pending Configuration bank of channel cfg_ch_id when cfg_we == 1."
+      },
+      {
+        "name": "ST_APPLY_REQ",
+        "description": "Triggered by a rising edge on cmd_apply with cmd_ch_mask[i] == 1 to begin validating the channel's Pending Configuration."
+      },
+      {
+        "name": "ST_RULE_CHECK",
+        "description": "Verifies hardware constraints (PERIOD > 0, WIDTH <= PERIOD, PHASE + WIDTH <= PERIOD). Branches to ST_CFG_ERR if invalid, or to ST_CH_STATE_CHK if valid."
+      },
+      {
+        "name": "ST_CH_STATE_CHK",
+        "description": "Checks whether the channel is currently IDLE (ch_running[i] == 0) or RUNNING (ch_running[i] == 1)."
+      },
+      {
+        "name": "ST_ACT_LOAD_IMM",
+        "description": "Immediately copies the validated Pending Configuration into the Active Configuration when ch_running[i] == 0 and transitions to ST_CH_READY."
+      },
+      {
+        "name": "ST_WAIT_BOUNDARY",
+        "description": "Asserts ch_update_pending[i] = 1 when cmd_apply is accepted while ch_running[i] == 1, holding the update until the current period finishes."
+      },
+      {
+        "name": "ST_ACT_LOAD_SYNC",
+        "description": "Atomically transfers the validated Pending Configuration into the Active Configuration at period_boundary and clears ch_update_pending[i] = 0."
+      }
+    ]
+  },
+  "drawio_fsm": {
+    "sheet_id": "FSM-02",
+    "tab_name": "config_shadow_fsm",
+    "xml_diagram_name": "Page-1",
+    "diagram_id": "NYuOe_xrjmRSJvFiAsKI",
+    "standalone_file": "inputs/fsm/config_shadow_fsm.xml",
+    "functional_group": "Config Validation & Shadow Update (5.1.2, 5.2)",
+    "cell_count": 32,
+    "counts": {
+      "states": 8,
+      "decisions": 2,
+      "transitions": 12,
+      "annotations": 0
+    },
+    "states": [
+      {
+        "id": "2",
+        "name": "ST_IDLE",
+        "fill_color": "#647687",
+        "geometry": {
+          "x": 385,
+          "y": 130,
+          "width": 140,
+          "height": 60
+        }
+      },
+      {
+        "id": "3",
+        "name": "ST_PEND_LATCH",
+        "fill_color": "#0050ef",
+        "geometry": {
+          "x": 160,
+          "y": 250,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "4",
+        "name": "ST_APPLY_REQ",
+        "fill_color": "#0050ef",
+        "geometry": {
+          "x": 380,
+          "y": 250,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "6",
+        "name": "ST_CFG_ERR",
+        "fill_color": "#e51400",
+        "geometry": {
+          "x": 620,
+          "y": 367.5,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "8",
+        "name": "ST_ACT_LOAD_IMM",
+        "fill_color": "#0050ef",
+        "geometry": {
+          "x": 250,
+          "y": 610,
+          "width": 160,
+          "height": 60
+        }
+      },
+      {
+        "id": "9",
+        "name": "ST_WAIT_BOUNDARY",
+        "fill_color": "#0050ef",
+        "geometry": {
+          "x": 500,
+          "y": 610,
+          "width": 160,
+          "height": 60
+        }
+      },
+      {
+        "id": "10",
+        "name": "ST_ACT_LOAD_SYNC",
+        "fill_color": "#0050ef",
+        "geometry": {
+          "x": 500,
+          "y": 730,
+          "width": 160,
+          "height": 60
+        }
+      },
+      {
+        "id": "11",
+        "name": "ST_CH_READY",
+        "fill_color": "#647687",
+        "geometry": {
+          "x": 255,
+          "y": 730,
+          "width": 150,
+          "height": 60
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "5",
+        "name": "ST_RULE_CHECK",
+        "fill_color": "#60a917",
+        "geometry": {
+          "x": 375,
+          "y": 360,
+          "width": 160,
+          "height": 75
+        }
+      },
+      {
+        "id": "7",
+        "name": "ST_CH_STATE_CHK",
+        "fill_color": "#60a917",
+        "geometry": {
+          "x": 375,
+          "y": 485,
+          "width": 160,
+          "height": 75
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "id": "12",
+        "from_id": "2",
+        "from_state": "ST_IDLE",
+        "to_id": "3",
+        "to_state": "ST_PEND_LATCH",
+        "condition": "cfg_we == 1"
+      },
+      {
+        "id": "14",
+        "from_id": "3",
+        "from_state": "ST_PEND_LATCH",
+        "to_id": "4",
+        "to_state": "ST_APPLY_REQ",
+        "condition": "cmd_apply"
+      },
+      {
+        "id": "16",
+        "from_id": "2",
+        "from_state": "ST_IDLE",
+        "to_id": "4",
+        "to_state": "ST_APPLY_REQ",
+        "condition": "cmd_apply && mask[i]"
+      },
+      {
+        "id": "18",
+        "from_id": "4",
+        "from_state": "ST_APPLY_REQ",
+        "to_id": "5",
+        "to_state": "ST_RULE_CHECK",
+        "condition": "unconditional"
+      },
+      {
+        "id": "19",
+        "from_id": "5",
+        "from_state": "ST_RULE_CHECK",
+        "to_id": "6",
+        "to_state": "ST_CFG_ERR",
+        "condition": "invalid_cfg"
+      },
+      {
+        "id": "21",
+        "from_id": "6",
+        "from_state": "ST_CFG_ERR",
+        "to_id": "2",
+        "to_state": "ST_IDLE",
+        "condition": "unconditional"
+      },
+      {
+        "id": "22",
+        "from_id": "5",
+        "from_state": "ST_RULE_CHECK",
+        "to_id": "7",
+        "to_state": "ST_CH_STATE_CHK",
+        "condition": "valid_cfg"
+      },
+      {
+        "id": "24",
+        "from_id": "7",
+        "from_state": "ST_CH_STATE_CHK",
+        "to_id": "8",
+        "to_state": "ST_ACT_LOAD_IMM",
+        "condition": "ch_running == 0"
+      },
+      {
+        "id": "26",
+        "from_id": "7",
+        "from_state": "ST_CH_STATE_CHK",
+        "to_id": "9",
+        "to_state": "ST_WAIT_BOUNDARY",
+        "condition": "ch_running == 1"
+      },
+      {
+        "id": "28",
+        "from_id": "9",
+        "from_state": "ST_WAIT_BOUNDARY",
+        "to_id": "9",
+        "to_state": "ST_WAIT_BOUNDARY",
+        "condition": "unconditional"
+      },
+      {
+        "id": "29",
+        "from_id": "9",
+        "from_state": "ST_WAIT_BOUNDARY",
+        "to_id": "10",
+        "to_state": "ST_ACT_LOAD_SYNC",
+        "condition": "period_boundary"
+      },
+      {
+        "id": "31",
+        "from_id": "8",
+        "from_state": "ST_ACT_LOAD_IMM",
+        "to_id": "11",
+        "to_state": "ST_CH_READY",
+        "condition": "unconditional"
+      }
+    ],
+    "annotations": [],
+    "warnings": [
+      "Standalone XML uses default internal diagram tab name \"Page-1\" instead of \"config_shadow_fsm\"."
+    ],
+    "sha256": "eef8892d04d7b19cbba6e69f2012fb2b3b06791835fc6b0f6099d18bb5362763",
+    "master_tab_parity": true
+  },
+  "waveform_timing": {
+    "signal": [
+      {
+        "name": "clk",
+        "wave": "P............."
+      },
+      {
+        "name": "cfg_we",
+        "wave": "010.10..10.....",
+        "phase": 0.5
+      },
+      {
+        "name": "cfg_width",
+        "wave": "x=..=...=......",
+        "data": [
+          "1",
+          "3",
+          "5"
+        ],
+        "phase": 0.5
+      },
+      {
+        "name": "cmd_apply",
+        "wave": "0.10.10..10....",
+        "phase": 0.5
+      },
+      {
+        "name": "cmd_start",
+        "wave": "0..10..........",
+        "phase": 0.5
+      },
+      {},
+      {
+        "name": "PEND_WIDTH[0]",
+        "wave": "==..=...=.....",
+        "data": [
+          "0",
+          "1",
+          "3",
+          "5"
+        ]
+      },
+      {
+        "name": "ACT_WIDTH[0]",
+        "wave": "=.=....=......",
+        "data": [
+          "0",
+          "1",
+          "3"
+        ]
+      },
+      {
+        "name": "ch_ready[0]",
+        "wave": "0.10.........."
+      },
+      {
+        "name": "ch_running[0]",
+        "wave": "0..1.........."
+      },
+      {
+        "name": "ch_update_pending[0]",
+        "wave": "0....1.0......"
+      },
+      {
+        "name": "irq_status[N_CH]",
+        "wave": "0........1...."
+      },
+      {},
+      {
+        "name": "PERIOD_CNT[0]",
+        "wave": "=...==========",
+        "data": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "0",
+          "1",
+          "2",
+          "3",
+          "0",
+          "1",
+          "2"
+        ]
+      },
+      {
+        "name": "period_boundary",
+        "wave": "0.....10..10.."
+      },
+      {
+        "name": "pwm_out[0]",
+        "wave": "0..10..1..01.."
+      }
+    ],
+    "head": {
+      "text": "Configuration Validation & Shadow Update | CH0",
+      "tick": 0
+    },
+    "config": {
+      "hscale": 1
+    }
+  }
+}

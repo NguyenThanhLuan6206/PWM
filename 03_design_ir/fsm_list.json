@@ -1,0 +1,1743 @@
+{
+  "schema_version": "1.0",
+  "stage": "03_design_ir",
+  "artifact": "fsm_list.json",
+  "generated_at": "2026-12-04T09:42:00.000Z",
+  "counts": {
+    "total_fsms": 6,
+    "master_overview": 1,
+    "sub_fsms": 5,
+    "canonical_master_states": 34,
+    "total_transitions": 105
+  },
+  "master_groups": [
+    {
+      "section": "5.1.1",
+      "title": "Command & Synchronous Start/Stop Control States",
+      "states": [
+        {
+          "name": "ST_IDLE",
+          "description": "Initial state after reset (rst_n == 0); the channel is unconfigured (ch_ready[i] = 0, ch_running[i] = 0) and pwm_out[i] is driven to 0."
+        },
+        {
+          "name": "ST_CH_READY",
+          "description": "Channel holds a valid Active Configuration (ch_ready[i] = 1, ch_running[i] = 0) and drives pwm_out[i] = ACT_CTRL[i].IDLE_LEVEL while waiting for a command."
+        },
+        {
+          "name": "ST_CMD_PRIO_EVAL",
+          "description": "Evaluates rising-edge commands (cmd_start, cmd_stop) qualified by cmd_ch_mask[i]. Enforces cmd_stop priority over cmd_start if both occur simultaneously."
+        },
+        {
+          "name": "ST_SYNC_START",
+          "description": "Synchronously initializes prescaler and period counters across all masked ready channels on the same rising clk edge (ch_running[i] = 1, ch_ready[i] = 0)."
+        },
+        {
+          "name": "ST_FORCE_STOP",
+          "description": "Immediately stops PWM generation on cmd_stop or mode completion, resets runtime counters, drives pwm_out[i] to ACT_CTRL[i].IDLE_LEVEL, and returns to ST_CH_READY."
+        }
+      ]
+    },
+    {
+      "section": "5.1.2",
+      "title": "Configuration Validation & Shadow Update States",
+      "states": [
+        {
+          "name": "ST_PEND_LATCH",
+          "description": "Latches cfg_period, cfg_width, cfg_phase, cfg_div, cfg_mode, cfg_repeat, cfg_polarity, and cfg_idle_level into the Pending Configuration bank of channel cfg_ch_id when cfg_we == 1."
+        },
+        {
+          "name": "ST_APPLY_REQ",
+          "description": "Triggered by a rising edge on cmd_apply with cmd_ch_mask[i] == 1 to begin validating the channel's Pending Configuration."
+        },
+        {
+          "name": "ST_RULE_CHECK",
+          "description": "Verifies hardware constraints (PERIOD > 0, WIDTH <= PERIOD, PHASE + WIDTH <= PERIOD). Branches to ST_CFG_ERR if invalid, or to ST_CH_STATE_CHK if valid."
+        },
+        {
+          "name": "ST_CH_STATE_CHK",
+          "description": "Checks whether the channel is currently IDLE (ch_running[i] == 0) or RUNNING (ch_running[i] == 1)."
+        },
+        {
+          "name": "ST_ACT_LOAD_IMM",
+          "description": "Immediately copies the validated Pending Configuration into the Active Configuration when ch_running[i] == 0 and transitions to ST_CH_READY."
+        },
+        {
+          "name": "ST_WAIT_BOUNDARY",
+          "description": "Asserts ch_update_pending[i] = 1 when cmd_apply is accepted while ch_running[i] == 1, holding the update until the current period finishes."
+        },
+        {
+          "name": "ST_ACT_LOAD_SYNC",
+          "description": "Atomically transfers the validated Pending Configuration into the Active Configuration at period_boundary and clears ch_update_pending[i] = 0."
+        }
+      ]
+    },
+    {
+      "section": "5.1.3",
+      "title": "Operation Mode & Repeat Control States",
+      "states": [
+        {
+          "name": "ST_MODE_DECIDE",
+          "description": "Branches execution based on ACT_CTRL[i].MODE: Continuous (2'b00), One-shot (2'b01), or Burst (2'b10)."
+        },
+        {
+          "name": "ST_CONT_RUN",
+          "description": "Configures the channel to repeat PWM periods indefinitely until cmd_stop."
+        },
+        {
+          "name": "ST_ONESHOT_RUN",
+          "description": "Configures the channel to generate exactly one PWM period before transitioning to ST_MODE_DONE."
+        },
+        {
+          "name": "ST_BURST_INIT",
+          "description": "Clears the burst repeat counter (REPEAT_CNT[i] = 0) at the start of Burst Mode."
+        },
+        {
+          "name": "ST_BURST_RUN",
+          "description": "Executes active PWM periods in Burst Mode and increments REPEAT_CNT[i] at each period boundary."
+        },
+        {
+          "name": "ST_REPEAT_CHK",
+          "description": "Compares REPEAT_CNT[i] against ACT_REPEAT[i]; loops back to ST_BURST_RUN while rep_cnt < repeat, or transitions to ST_MODE_DONE when rep_cnt == repeat."
+        }
+      ]
+    },
+    {
+      "section": "5.1.4",
+      "title": "Waveform & Timer Engine States",
+      "states": [
+        {
+          "name": "ST_TMR_INIT",
+          "description": "Initializes PSC_CNT[i] = 0 and PERIOD_CNT[i] = 0 when the channel starts running."
+        },
+        {
+          "name": "ST_PSC_COUNT",
+          "description": "Increments PSC_CNT[i] on each clk cycle while psc_cnt < div. When PSC_CNT[i] == ACT_DIV[i], wraps PSC_CNT[i] to 0, asserts tick_en, and advances to ST_WIN_EVAL."
+        },
+        {
+          "name": "ST_WIN_EVAL",
+          "description": "Compares PERIOD_CNT[i] against ACT_PHASE[i] and ACT_PHASE[i] + ACT_WIDTH[i] to determine the waveform phase region."
+        },
+        {
+          "name": "ST_PHASE_DELAY",
+          "description": "Drives pwm_out[i] to the inactive polarity level while PERIOD_CNT[i] < ACT_PHASE[i]."
+        },
+        {
+          "name": "ST_PULSE_ACTIVE",
+          "description": "Drives pwm_out[i] to the active polarity level (~ACT_CTRL[i].POLARITY) while ACT_PHASE[i] <= PERIOD_CNT[i] < ACT_PHASE[i] + ACT_WIDTH[i]."
+        },
+        {
+          "name": "ST_PULSE_INACTIVE",
+          "description": "Drives pwm_out[i] to the inactive polarity level while PERIOD_CNT[i] >= ACT_PHASE[i] + ACT_WIDTH[i]."
+        },
+        {
+          "name": "ST_PERIOD_INC",
+          "description": "Increments PERIOD_CNT[i] on each tick_en while cnt < period - 1 and loops back to ST_PSC_COUNT."
+        },
+        {
+          "name": "ST_PERIOD_WRAP",
+          "description": "Wraps PERIOD_CNT[i] to 0 when cnt == period - 1 and generates the period_boundary trigger for shadow updates and mode/repeat evaluation."
+        }
+      ]
+    },
+    {
+      "section": "5.1.5",
+      "title": "Sticky Interrupt & EOI Controller States",
+      "states": [
+        {
+          "name": "ST_CFG_ERR",
+          "description": "Latches a Configuration Error event (cfg_err_evt[i]) for bit N_CH + i when an invalid configuration is rejected on cmd_apply."
+        },
+        {
+          "name": "ST_MODE_DONE",
+          "description": "Latches a Channel Done event (ch_done_evt[i]) for bit i when One-shot or Burst execution finishes its required period(s)."
+        },
+        {
+          "name": "ST_STATUS_STICKY",
+          "description": "Sets and holds irq_status[k] = 1."
+        },
+        {
+          "name": "ST_MASK_CHECK",
+          "description": "Checks irq_enable[k] to determine whether the pending status bit asserts the external irq pin."
+        },
+        {
+          "name": "ST_PENDING_MASKED",
+          "description": "Holds irq_status[k] = 1 with irq unasserted (irq_enable[k] == 0) until enabled or cleared by irq_eoi[k]."
+        },
+        {
+          "name": "ST_IRQ_ASSERT",
+          "description": "Drives global irq = 1 while irq_status[k] & irq_enable[k] is active."
+        },
+        {
+          "name": "ST_EOI_PRIO_EVAL",
+          "description": "Evaluates irq_eoi[k] == 1 at the rising clock edge; if a new hardware event occurs simultaneously (new_evt == 1), keeps irq_status[k] = 1 (ST_STATUS_STICKY), otherwise clears the bit (ST_IRQ_CLEAR)."
+        },
+        {
+          "name": "ST_IRQ_CLEAR",
+          "description": "Holds irq_status[k] = 0 until the next hardware event."
+        }
+      ]
+    }
+  ],
+  "fsms": [
+    {
+      "id": "FSM-00",
+      "name": "FSM",
+      "kind": "master_overview",
+      "functional_group": "Master FSM Overview (5.1)",
+      "description": "Master unified behavioral FSM overview spanning all 5 functional groups (34 canonical states/decisions).",
+      "owner_modules": [
+        "pwm_core",
+        "pwm_command_controller",
+        "pwm_channel",
+        "pwm_interrupt_controller"
+      ],
+      "reset_state": "ST_RESET",
+      "coding_attributes": {
+        "enum_explicit_logic_width": true,
+        "fsm_encoding": "auto",
+        "fsm_safe_state": "reset_state",
+        "rules": [
+          "RULE-26",
+          "RULE-33",
+          "RULE-34"
+        ]
+      },
+      "counts": {
+        "states": 26,
+        "decisions": 8,
+        "total_nodes": 34,
+        "transitions": 52
+      },
+      "states": [
+        {
+          "name": "ST_IDLE",
+          "node_type": "state",
+          "drawio_cell_id": "4",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_CH_READY",
+          "node_type": "state",
+          "drawio_cell_id": "5",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_FORCE_STOP",
+          "node_type": "state",
+          "drawio_cell_id": "7",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_SYNC_START",
+          "node_type": "state",
+          "drawio_cell_id": "8",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PEND_LATCH",
+          "node_type": "state",
+          "drawio_cell_id": "9",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_APPLY_REQ",
+          "node_type": "state",
+          "drawio_cell_id": "10",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_ACT_LOAD_IMM",
+          "node_type": "state",
+          "drawio_cell_id": "13",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_WAIT_BOUNDARY",
+          "node_type": "state",
+          "drawio_cell_id": "14",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_ACT_LOAD_SYNC",
+          "node_type": "state",
+          "drawio_cell_id": "15",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_CONT_RUN",
+          "node_type": "state",
+          "drawio_cell_id": "17",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_ONESHOT_RUN",
+          "node_type": "state",
+          "drawio_cell_id": "18",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_BURST_INIT",
+          "node_type": "state",
+          "drawio_cell_id": "19",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_BURST_RUN",
+          "node_type": "state",
+          "drawio_cell_id": "20",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_TMR_INIT",
+          "node_type": "state",
+          "drawio_cell_id": "22",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PSC_COUNT",
+          "node_type": "state",
+          "drawio_cell_id": "23",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PHASE_DELAY",
+          "node_type": "state",
+          "drawio_cell_id": "25",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PULSE_ACTIVE",
+          "node_type": "state",
+          "drawio_cell_id": "26",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PULSE_INACTIVE",
+          "node_type": "state",
+          "drawio_cell_id": "27",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PERIOD_INC",
+          "node_type": "state",
+          "drawio_cell_id": "28",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PERIOD_WRAP",
+          "node_type": "state",
+          "drawio_cell_id": "29",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_CFG_ERR",
+          "node_type": "state",
+          "drawio_cell_id": "30",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_MODE_DONE",
+          "node_type": "state",
+          "drawio_cell_id": "31",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_STATUS_STICKY",
+          "node_type": "state",
+          "drawio_cell_id": "32",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PENDING_MASKED",
+          "node_type": "state",
+          "drawio_cell_id": "34",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_IRQ_ASSERT",
+          "node_type": "state",
+          "drawio_cell_id": "35",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_IRQ_CLEAR",
+          "node_type": "state",
+          "drawio_cell_id": "37",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "decisions": [
+        {
+          "name": "ST_CMD_PRIO_EVAL",
+          "node_type": "decision",
+          "drawio_cell_id": "6",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_RULE_CHECK",
+          "node_type": "decision",
+          "drawio_cell_id": "11",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_CH_STATE_CHK",
+          "node_type": "decision",
+          "drawio_cell_id": "12",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_MODE_DECIDE",
+          "node_type": "decision",
+          "drawio_cell_id": "16",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_REPEAT_CHK",
+          "node_type": "decision",
+          "drawio_cell_id": "21",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_WIN_EVAL",
+          "node_type": "decision",
+          "drawio_cell_id": "24",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_MASK_CHECK",
+          "node_type": "decision",
+          "drawio_cell_id": "33",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_EOI_PRIO_EVAL",
+          "node_type": "decision",
+          "drawio_cell_id": "36",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "transitions": [
+        {
+          "id": "FSM-00-TR-01",
+          "drawio_cell_id": "2",
+          "from": "ST_ACT_LOAD_SYNC",
+          "to": "ST_PSC_COUNT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-02",
+          "drawio_cell_id": "3",
+          "from": "ST_PERIOD_WRAP",
+          "to": "ST_PSC_COUNT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-03",
+          "drawio_cell_id": "38",
+          "from": "ST_IDLE",
+          "to": "ST_PEND_LATCH",
+          "condition": "cfg_we == 1"
+        },
+        {
+          "id": "FSM-00-TR-04",
+          "drawio_cell_id": "40",
+          "from": "ST_PEND_LATCH",
+          "to": "ST_APPLY_REQ",
+          "condition": "cmd_apply"
+        },
+        {
+          "id": "FSM-00-TR-05",
+          "drawio_cell_id": "42",
+          "from": "ST_IDLE",
+          "to": "ST_APPLY_REQ",
+          "condition": "cmd_apply"
+        },
+        {
+          "id": "FSM-00-TR-06",
+          "drawio_cell_id": "44",
+          "from": "ST_APPLY_REQ",
+          "to": "ST_RULE_CHECK",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-07",
+          "drawio_cell_id": "45",
+          "from": "ST_RULE_CHECK",
+          "to": "ST_CFG_ERR",
+          "condition": "invalid_cfg"
+        },
+        {
+          "id": "FSM-00-TR-08",
+          "drawio_cell_id": "47",
+          "from": "ST_CFG_ERR",
+          "to": "ST_IDLE",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-09",
+          "drawio_cell_id": "48",
+          "from": "ST_RULE_CHECK",
+          "to": "ST_CH_STATE_CHK",
+          "condition": "valid_cfg"
+        },
+        {
+          "id": "FSM-00-TR-10",
+          "drawio_cell_id": "50",
+          "from": "ST_CH_STATE_CHK",
+          "to": "ST_ACT_LOAD_IMM",
+          "condition": "ch_running == 0"
+        },
+        {
+          "id": "FSM-00-TR-11",
+          "drawio_cell_id": "52",
+          "from": "ST_ACT_LOAD_IMM",
+          "to": "ST_CH_READY",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-12",
+          "drawio_cell_id": "53",
+          "from": "ST_CH_STATE_CHK",
+          "to": "ST_WAIT_BOUNDARY",
+          "condition": "ch_running == 1"
+        },
+        {
+          "id": "FSM-00-TR-13",
+          "drawio_cell_id": "55",
+          "from": "ST_WAIT_BOUNDARY",
+          "to": "ST_WAIT_BOUNDARY",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-14",
+          "drawio_cell_id": "56",
+          "from": "ST_WAIT_BOUNDARY",
+          "to": "ST_ACT_LOAD_SYNC",
+          "condition": "period_boundary"
+        },
+        {
+          "id": "FSM-00-TR-15",
+          "drawio_cell_id": "58",
+          "from": "ST_CH_READY",
+          "to": "ST_CMD_PRIO_EVAL",
+          "condition": "cmd_edge && mask[i]"
+        },
+        {
+          "id": "FSM-00-TR-16",
+          "drawio_cell_id": "60",
+          "from": "ST_CMD_PRIO_EVAL",
+          "to": "ST_FORCE_STOP",
+          "condition": "stop_pulse (prio)"
+        },
+        {
+          "id": "FSM-00-TR-17",
+          "drawio_cell_id": "62",
+          "from": "ST_CMD_PRIO_EVAL",
+          "to": "ST_SYNC_START",
+          "condition": "start_pulse && !stop_pulse"
+        },
+        {
+          "id": "FSM-00-TR-18",
+          "drawio_cell_id": "64",
+          "from": "ST_FORCE_STOP",
+          "to": "ST_CH_READY",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-19",
+          "drawio_cell_id": "65",
+          "from": "ST_SYNC_START",
+          "to": "ST_MODE_DECIDE",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-20",
+          "drawio_cell_id": "66",
+          "from": "ST_MODE_DECIDE",
+          "to": "ST_CONT_RUN",
+          "condition": "mode == 00"
+        },
+        {
+          "id": "FSM-00-TR-21",
+          "drawio_cell_id": "68",
+          "from": "ST_MODE_DECIDE",
+          "to": "ST_ONESHOT_RUN",
+          "condition": "mode == 01"
+        },
+        {
+          "id": "FSM-00-TR-22",
+          "drawio_cell_id": "70",
+          "from": "ST_MODE_DECIDE",
+          "to": "ST_BURST_INIT",
+          "condition": "mode == 10"
+        },
+        {
+          "id": "FSM-00-TR-23",
+          "drawio_cell_id": "72",
+          "from": "ST_BURST_INIT",
+          "to": "ST_BURST_RUN",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-24",
+          "drawio_cell_id": "73",
+          "from": "ST_CONT_RUN",
+          "to": "ST_TMR_INIT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-25",
+          "drawio_cell_id": "74",
+          "from": "ST_ONESHOT_RUN",
+          "to": "ST_TMR_INIT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-26",
+          "drawio_cell_id": "75",
+          "from": "ST_BURST_RUN",
+          "to": "ST_TMR_INIT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-27",
+          "drawio_cell_id": "76",
+          "from": "ST_TMR_INIT",
+          "to": "ST_PSC_COUNT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-28",
+          "drawio_cell_id": "77",
+          "from": "ST_PSC_COUNT",
+          "to": "ST_PSC_COUNT",
+          "condition": "psc_cnt < div"
+        },
+        {
+          "id": "FSM-00-TR-29",
+          "drawio_cell_id": "79",
+          "from": "ST_PSC_COUNT",
+          "to": "ST_WIN_EVAL",
+          "condition": "tick_en"
+        },
+        {
+          "id": "FSM-00-TR-30",
+          "drawio_cell_id": "81",
+          "from": "ST_WIN_EVAL",
+          "to": "ST_PHASE_DELAY",
+          "condition": "cnt < phase"
+        },
+        {
+          "id": "FSM-00-TR-31",
+          "drawio_cell_id": "83",
+          "from": "ST_WIN_EVAL",
+          "to": "ST_PULSE_ACTIVE",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-32",
+          "drawio_cell_id": "84",
+          "from": "ST_WIN_EVAL",
+          "to": "ST_PULSE_INACTIVE",
+          "condition": "cnt >= phase+width"
+        },
+        {
+          "id": "FSM-00-TR-33",
+          "drawio_cell_id": "86",
+          "from": "ST_PHASE_DELAY",
+          "to": "ST_PERIOD_INC",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-34",
+          "drawio_cell_id": "87",
+          "from": "ST_PULSE_ACTIVE",
+          "to": "ST_PERIOD_INC",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-35",
+          "drawio_cell_id": "88",
+          "from": "ST_PULSE_INACTIVE",
+          "to": "ST_PERIOD_INC",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-36",
+          "drawio_cell_id": "89",
+          "from": "ST_PERIOD_INC",
+          "to": "ST_PSC_COUNT",
+          "condition": "cnt < period - 1"
+        },
+        {
+          "id": "FSM-00-TR-37",
+          "drawio_cell_id": "91",
+          "from": "ST_PERIOD_INC",
+          "to": "ST_PERIOD_WRAP",
+          "condition": "cnt == period - 1"
+        },
+        {
+          "id": "FSM-00-TR-38",
+          "drawio_cell_id": "93",
+          "from": "ST_PERIOD_WRAP",
+          "to": "ST_ACT_LOAD_SYNC",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-39",
+          "drawio_cell_id": "94",
+          "from": "ST_PERIOD_WRAP",
+          "to": "ST_REPEAT_CHK",
+          "condition": "burst_mode"
+        },
+        {
+          "id": "FSM-00-TR-40",
+          "drawio_cell_id": "96",
+          "from": "ST_REPEAT_CHK",
+          "to": "ST_BURST_RUN",
+          "condition": "rep < repeat"
+        },
+        {
+          "id": "FSM-00-TR-41",
+          "drawio_cell_id": "98",
+          "from": "ST_REPEAT_CHK",
+          "to": "ST_MODE_DONE",
+          "condition": "rep == repeat"
+        },
+        {
+          "id": "FSM-00-TR-42",
+          "drawio_cell_id": "100",
+          "from": "ST_PERIOD_WRAP",
+          "to": "ST_MODE_DONE",
+          "condition": "oneshot_done"
+        },
+        {
+          "id": "FSM-00-TR-43",
+          "drawio_cell_id": "102",
+          "from": "ST_CFG_ERR",
+          "to": "ST_STATUS_STICKY",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-44",
+          "drawio_cell_id": "103",
+          "from": "ST_MODE_DONE",
+          "to": "ST_STATUS_STICKY",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-45",
+          "drawio_cell_id": "104",
+          "from": "ST_MODE_DONE",
+          "to": "ST_FORCE_STOP",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-46",
+          "drawio_cell_id": "105",
+          "from": "ST_STATUS_STICKY",
+          "to": "ST_MASK_CHECK",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-47",
+          "drawio_cell_id": "106",
+          "from": "ST_MASK_CHECK",
+          "to": "ST_PENDING_MASKED",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-48",
+          "drawio_cell_id": "107",
+          "from": "ST_MASK_CHECK",
+          "to": "ST_IRQ_ASSERT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-49",
+          "drawio_cell_id": "108",
+          "from": "ST_PENDING_MASKED",
+          "to": "ST_EOI_PRIO_EVAL",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-50",
+          "drawio_cell_id": "109",
+          "from": "ST_IRQ_ASSERT",
+          "to": "ST_EOI_PRIO_EVAL",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-51",
+          "drawio_cell_id": "110",
+          "from": "ST_EOI_PRIO_EVAL",
+          "to": "ST_STATUS_STICKY",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-00-TR-52",
+          "drawio_cell_id": "111",
+          "from": "ST_EOI_PRIO_EVAL",
+          "to": "ST_IRQ_CLEAR",
+          "condition": "unconditional"
+        }
+      ],
+      "traceability": {
+        "sheet_id": "FSM-00",
+        "source_sheet": "inputs/fsm/fsm.xml",
+        "shard_file": "02_extract/shards/fsm_master.json",
+        "spec_sections": [
+          "5.1",
+          "5.1.1",
+          "5.1.2",
+          "5.1.3",
+          "5.1.4",
+          "5.1.5"
+        ],
+        "fsm_png": "assets/fsm_png/FSM.png",
+        "waveform_json": null,
+        "waveform_png": null
+      }
+    },
+    {
+      "id": "FSM-01",
+      "name": "cmd_sync_ctrl_fsm",
+      "kind": "sub_fsm",
+      "functional_group": "Command & Sync Start/Stop (5.1.1, 5.3)",
+      "description": "This sub-FSM detects rising edges on cmd_start and cmd_stop, enforces STOP priority over START when both occur simultaneously, and synchronously starts or stops all channels selected by cmd_ch_mask (FR04).",
+      "owner_modules": [
+        "pwm_command_controller",
+        "pwm_channel"
+      ],
+      "reset_state": "ST_CMD_PRIO_EVAL",
+      "coding_attributes": {
+        "enum_explicit_logic_width": true,
+        "fsm_encoding": "auto",
+        "fsm_safe_state": "reset_state",
+        "rules": [
+          "RULE-26",
+          "RULE-33",
+          "RULE-34"
+        ]
+      },
+      "counts": {
+        "states": 5,
+        "decisions": 2,
+        "total_nodes": 7,
+        "transitions": 7
+      },
+      "states": [
+        {
+          "name": "ST_ACT_LOAD_IMM",
+          "node_type": "state",
+          "drawio_cell_id": "2",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_CH_READY",
+          "node_type": "state",
+          "drawio_cell_id": "3",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_FORCE_STOP",
+          "node_type": "state",
+          "drawio_cell_id": "5",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_SYNC_START",
+          "node_type": "state",
+          "drawio_cell_id": "6",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_MODE_DONE",
+          "node_type": "state",
+          "drawio_cell_id": "8",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "decisions": [
+        {
+          "name": "ST_CMD_PRIO_EVAL",
+          "node_type": "decision",
+          "drawio_cell_id": "4",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_MODE_DECIDE",
+          "node_type": "decision",
+          "drawio_cell_id": "7",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "transitions": [
+        {
+          "id": "FSM-01-TR-01",
+          "drawio_cell_id": "9",
+          "from": "ST_ACT_LOAD_IMM",
+          "to": "ST_CH_READY",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-01-TR-02",
+          "drawio_cell_id": "10",
+          "from": "ST_CH_READY",
+          "to": "ST_CMD_PRIO_EVAL",
+          "condition": "cmd_edge && mask[i]"
+        },
+        {
+          "id": "FSM-01-TR-03",
+          "drawio_cell_id": "12",
+          "from": "ST_CMD_PRIO_EVAL",
+          "to": "ST_FORCE_STOP",
+          "condition": "stop_pulse (prio)"
+        },
+        {
+          "id": "FSM-01-TR-04",
+          "drawio_cell_id": "14",
+          "from": "ST_CMD_PRIO_EVAL",
+          "to": "ST_SYNC_START",
+          "condition": "start_pulse && !stop_pulse"
+        },
+        {
+          "id": "FSM-01-TR-05",
+          "drawio_cell_id": "16",
+          "from": "ST_SYNC_START",
+          "to": "ST_MODE_DECIDE",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-01-TR-06",
+          "drawio_cell_id": "17",
+          "from": "ST_MODE_DONE",
+          "to": "ST_FORCE_STOP",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-01-TR-07",
+          "drawio_cell_id": "18",
+          "from": "ST_FORCE_STOP",
+          "to": "ST_CH_READY",
+          "condition": "pwm_out = idle_level"
+        }
+      ],
+      "traceability": {
+        "sheet_id": "FSM-01",
+        "source_sheet": "inputs/fsm/cmd_sync_ctrl_fsm.xml",
+        "shard_file": "02_extract/shards/fsm_cmd_sync_ctrl.json",
+        "spec_sections": [
+          "5.1.1",
+          "5.3"
+        ],
+        "fsm_png": "assets/fsm_png/cmd_sync_ctrl_fsm.png",
+        "waveform_json": "assets/waveform_json/cmd_sync_ctrl_timing.json",
+        "waveform_png": "assets/waveform_png/cmd_sync_ctrl_timing.png"
+      }
+    },
+    {
+      "id": "FSM-02",
+      "name": "config_shadow_fsm",
+      "kind": "sub_fsm",
+      "functional_group": "Config Validation & Shadow Update (5.1.2, 5.2)",
+      "description": "This sub-FSM manages level-based writes (cfg_we) into the Pending Configuration bank, hardware rule checking upon cmd_apply, immediate Active loading when IDLE, and glitch-free Period Boundary shadow loading when RUNNING (FR05).",
+      "owner_modules": [
+        "pwm_config_decoder",
+        "pwm_channel"
+      ],
+      "reset_state": "ST_RESET",
+      "coding_attributes": {
+        "enum_explicit_logic_width": true,
+        "fsm_encoding": "auto",
+        "fsm_safe_state": "reset_state",
+        "rules": [
+          "RULE-26",
+          "RULE-33",
+          "RULE-34"
+        ]
+      },
+      "counts": {
+        "states": 8,
+        "decisions": 2,
+        "total_nodes": 10,
+        "transitions": 12
+      },
+      "states": [
+        {
+          "name": "ST_IDLE",
+          "node_type": "state",
+          "drawio_cell_id": "2",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PEND_LATCH",
+          "node_type": "state",
+          "drawio_cell_id": "3",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_APPLY_REQ",
+          "node_type": "state",
+          "drawio_cell_id": "4",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_CFG_ERR",
+          "node_type": "state",
+          "drawio_cell_id": "6",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_ACT_LOAD_IMM",
+          "node_type": "state",
+          "drawio_cell_id": "8",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_WAIT_BOUNDARY",
+          "node_type": "state",
+          "drawio_cell_id": "9",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_ACT_LOAD_SYNC",
+          "node_type": "state",
+          "drawio_cell_id": "10",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_CH_READY",
+          "node_type": "state",
+          "drawio_cell_id": "11",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "decisions": [
+        {
+          "name": "ST_RULE_CHECK",
+          "node_type": "decision",
+          "drawio_cell_id": "5",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_CH_STATE_CHK",
+          "node_type": "decision",
+          "drawio_cell_id": "7",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "transitions": [
+        {
+          "id": "FSM-02-TR-01",
+          "drawio_cell_id": "12",
+          "from": "ST_IDLE",
+          "to": "ST_PEND_LATCH",
+          "condition": "cfg_we == 1"
+        },
+        {
+          "id": "FSM-02-TR-02",
+          "drawio_cell_id": "14",
+          "from": "ST_PEND_LATCH",
+          "to": "ST_APPLY_REQ",
+          "condition": "cmd_apply"
+        },
+        {
+          "id": "FSM-02-TR-03",
+          "drawio_cell_id": "16",
+          "from": "ST_IDLE",
+          "to": "ST_APPLY_REQ",
+          "condition": "cmd_apply && mask[i]"
+        },
+        {
+          "id": "FSM-02-TR-04",
+          "drawio_cell_id": "18",
+          "from": "ST_APPLY_REQ",
+          "to": "ST_RULE_CHECK",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-02-TR-05",
+          "drawio_cell_id": "19",
+          "from": "ST_RULE_CHECK",
+          "to": "ST_CFG_ERR",
+          "condition": "invalid_cfg"
+        },
+        {
+          "id": "FSM-02-TR-06",
+          "drawio_cell_id": "21",
+          "from": "ST_CFG_ERR",
+          "to": "ST_IDLE",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-02-TR-07",
+          "drawio_cell_id": "22",
+          "from": "ST_RULE_CHECK",
+          "to": "ST_CH_STATE_CHK",
+          "condition": "valid_cfg"
+        },
+        {
+          "id": "FSM-02-TR-08",
+          "drawio_cell_id": "24",
+          "from": "ST_CH_STATE_CHK",
+          "to": "ST_ACT_LOAD_IMM",
+          "condition": "ch_running == 0"
+        },
+        {
+          "id": "FSM-02-TR-09",
+          "drawio_cell_id": "26",
+          "from": "ST_CH_STATE_CHK",
+          "to": "ST_WAIT_BOUNDARY",
+          "condition": "ch_running == 1"
+        },
+        {
+          "id": "FSM-02-TR-10",
+          "drawio_cell_id": "28",
+          "from": "ST_WAIT_BOUNDARY",
+          "to": "ST_WAIT_BOUNDARY",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-02-TR-11",
+          "drawio_cell_id": "29",
+          "from": "ST_WAIT_BOUNDARY",
+          "to": "ST_ACT_LOAD_SYNC",
+          "condition": "period_boundary"
+        },
+        {
+          "id": "FSM-02-TR-12",
+          "drawio_cell_id": "31",
+          "from": "ST_ACT_LOAD_IMM",
+          "to": "ST_CH_READY",
+          "condition": "unconditional"
+        }
+      ],
+      "traceability": {
+        "sheet_id": "FSM-02",
+        "source_sheet": "inputs/fsm/config_shadow_fsm.xml",
+        "shard_file": "02_extract/shards/fsm_config_shadow.json",
+        "spec_sections": [
+          "5.1.2",
+          "5.2"
+        ],
+        "fsm_png": "assets/fsm_png/config_shadow_fsm.png",
+        "waveform_json": "assets/waveform_json/config_shadow_timing.json",
+        "waveform_png": "assets/waveform_png/config_shadow_timing.png"
+      }
+    },
+    {
+      "id": "FSM-03",
+      "name": "waveform_timer_fsm",
+      "kind": "sub_fsm",
+      "functional_group": "Waveform & Timer Engine (5.1.4, 5.4)",
+      "description": "This sub-FSM implements the per-channel Prescaler (DIV), Period Tick Counter (PERIOD), Phase Delay comparator (PHASE), Pulse Width comparator (WIDTH), and Polarity inversion (FR01, FR02).",
+      "owner_modules": [
+        "pwm_channel"
+      ],
+      "reset_state": "ST_RUN_INIT",
+      "coding_attributes": {
+        "enum_explicit_logic_width": true,
+        "fsm_encoding": "auto",
+        "fsm_safe_state": "reset_state",
+        "rules": [
+          "RULE-26",
+          "RULE-33",
+          "RULE-34"
+        ]
+      },
+      "counts": {
+        "states": 7,
+        "decisions": 1,
+        "total_nodes": 8,
+        "transitions": 12
+      },
+      "states": [
+        {
+          "name": "ST_TMR_INIT",
+          "node_type": "state",
+          "drawio_cell_id": "2",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PSC_COUNT",
+          "node_type": "state",
+          "drawio_cell_id": "3",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PHASE_DELAY",
+          "node_type": "state",
+          "drawio_cell_id": "5",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PULSE_ACTIVE",
+          "node_type": "state",
+          "drawio_cell_id": "6",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PULSE_INACTIVE",
+          "node_type": "state",
+          "drawio_cell_id": "7",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PERIOD_INC",
+          "node_type": "state",
+          "drawio_cell_id": "8",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PERIOD_WRAP",
+          "node_type": "state",
+          "drawio_cell_id": "9",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "decisions": [
+        {
+          "name": "ST_WIN_EVAL",
+          "node_type": "decision",
+          "drawio_cell_id": "4",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "transitions": [
+        {
+          "id": "FSM-03-TR-01",
+          "drawio_cell_id": "10",
+          "from": "ST_TMR_INIT",
+          "to": "ST_PSC_COUNT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-03-TR-02",
+          "drawio_cell_id": "11",
+          "from": "ST_PSC_COUNT",
+          "to": "ST_PSC_COUNT",
+          "condition": "psc_cnt < div"
+        },
+        {
+          "id": "FSM-03-TR-03",
+          "drawio_cell_id": "13",
+          "from": "ST_PSC_COUNT",
+          "to": "ST_WIN_EVAL",
+          "condition": "tick_en"
+        },
+        {
+          "id": "FSM-03-TR-04",
+          "drawio_cell_id": "15",
+          "from": "ST_WIN_EVAL",
+          "to": "ST_PHASE_DELAY",
+          "condition": "cnt < phase"
+        },
+        {
+          "id": "FSM-03-TR-05",
+          "drawio_cell_id": "17",
+          "from": "ST_WIN_EVAL",
+          "to": "ST_PULSE_ACTIVE",
+          "condition": "phase <= cnt < phase+width"
+        },
+        {
+          "id": "FSM-03-TR-06",
+          "drawio_cell_id": "19",
+          "from": "ST_WIN_EVAL",
+          "to": "ST_PULSE_INACTIVE",
+          "condition": "cnt >= phase+width"
+        },
+        {
+          "id": "FSM-03-TR-07",
+          "drawio_cell_id": "21",
+          "from": "ST_PHASE_DELAY",
+          "to": "ST_PERIOD_INC",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-03-TR-08",
+          "drawio_cell_id": "22",
+          "from": "ST_PULSE_ACTIVE",
+          "to": "ST_PERIOD_INC",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-03-TR-09",
+          "drawio_cell_id": "23",
+          "from": "ST_PULSE_INACTIVE",
+          "to": "ST_PERIOD_INC",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-03-TR-10",
+          "drawio_cell_id": "24",
+          "from": "ST_PERIOD_INC",
+          "to": "ST_PSC_COUNT",
+          "condition": "cnt < period - 1"
+        },
+        {
+          "id": "FSM-03-TR-11",
+          "drawio_cell_id": "26",
+          "from": "ST_PERIOD_INC",
+          "to": "ST_PERIOD_WRAP",
+          "condition": "cnt == period - 1"
+        },
+        {
+          "id": "FSM-03-TR-12",
+          "drawio_cell_id": "28",
+          "from": "ST_PERIOD_WRAP",
+          "to": "ST_PSC_COUNT",
+          "condition": "unconditional"
+        }
+      ],
+      "traceability": {
+        "sheet_id": "FSM-03",
+        "source_sheet": "inputs/fsm/waveform_timer_fsm.xml",
+        "shard_file": "02_extract/shards/fsm_waveform_timer.json",
+        "spec_sections": [
+          "5.1.4",
+          "5.4"
+        ],
+        "fsm_png": "assets/fsm_png/waveform_timer_fsm.png",
+        "waveform_json": "assets/waveform_json/waveform_timer_timing.json",
+        "waveform_png": "assets/waveform_png/waveform_timer_timing.png"
+      }
+    },
+    {
+      "id": "FSM-04",
+      "name": "mode_repeat_fsm",
+      "kind": "sub_fsm",
+      "functional_group": "Operation Mode & Repeat Control (5.1.3, 5.5)",
+      "description": "This sub-FSM controls Continuous (2'b00), One-shot (2'b01), and Burst (2'b10) execution across PWM period boundaries (FR03).",
+      "owner_modules": [
+        "pwm_channel"
+      ],
+      "reset_state": "ST_MODE_DISPATCH",
+      "coding_attributes": {
+        "enum_explicit_logic_width": true,
+        "fsm_encoding": "auto",
+        "fsm_safe_state": "reset_state",
+        "rules": [
+          "RULE-26",
+          "RULE-33",
+          "RULE-34"
+        ]
+      },
+      "counts": {
+        "states": 9,
+        "decisions": 2,
+        "total_nodes": 11,
+        "transitions": 13
+      },
+      "states": [
+        {
+          "name": "ST_SYNC_START",
+          "node_type": "state",
+          "drawio_cell_id": "2",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_CONT_RUN",
+          "node_type": "state",
+          "drawio_cell_id": "4",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_ONESHOT_RUN",
+          "node_type": "state",
+          "drawio_cell_id": "5",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_BURST_INIT",
+          "node_type": "state",
+          "drawio_cell_id": "6",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_BURST_RUN",
+          "node_type": "state",
+          "drawio_cell_id": "7",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_TMR_INIT",
+          "node_type": "state",
+          "drawio_cell_id": "8",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PERIOD_WRAP",
+          "node_type": "state",
+          "drawio_cell_id": "9",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_MODE_DONE",
+          "node_type": "state",
+          "drawio_cell_id": "11",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_FORCE_STOP",
+          "node_type": "state",
+          "drawio_cell_id": "12",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "decisions": [
+        {
+          "name": "ST_MODE_DECIDE",
+          "node_type": "decision",
+          "drawio_cell_id": "3",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_REPEAT_CHK",
+          "node_type": "decision",
+          "drawio_cell_id": "10",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "transitions": [
+        {
+          "id": "FSM-04-TR-01",
+          "drawio_cell_id": "13",
+          "from": "ST_SYNC_START",
+          "to": "ST_MODE_DECIDE",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-04-TR-02",
+          "drawio_cell_id": "14",
+          "from": "ST_MODE_DECIDE",
+          "to": "ST_CONT_RUN",
+          "condition": "mode == 00"
+        },
+        {
+          "id": "FSM-04-TR-03",
+          "drawio_cell_id": "16",
+          "from": "ST_MODE_DECIDE",
+          "to": "ST_ONESHOT_RUN",
+          "condition": "mode == 01"
+        },
+        {
+          "id": "FSM-04-TR-04",
+          "drawio_cell_id": "18",
+          "from": "ST_MODE_DECIDE",
+          "to": "ST_BURST_INIT",
+          "condition": "mode == 10"
+        },
+        {
+          "id": "FSM-04-TR-05",
+          "drawio_cell_id": "20",
+          "from": "ST_BURST_INIT",
+          "to": "ST_BURST_RUN",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-04-TR-06",
+          "drawio_cell_id": "21",
+          "from": "ST_CONT_RUN",
+          "to": "ST_TMR_INIT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-04-TR-07",
+          "drawio_cell_id": "22",
+          "from": "ST_ONESHOT_RUN",
+          "to": "ST_TMR_INIT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-04-TR-08",
+          "drawio_cell_id": "23",
+          "from": "ST_BURST_RUN",
+          "to": "ST_TMR_INIT",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-04-TR-09",
+          "drawio_cell_id": "24",
+          "from": "ST_PERIOD_WRAP",
+          "to": "ST_REPEAT_CHK",
+          "condition": "burst_mode"
+        },
+        {
+          "id": "FSM-04-TR-10",
+          "drawio_cell_id": "26",
+          "from": "ST_PERIOD_WRAP",
+          "to": "ST_MODE_DONE",
+          "condition": "oneshot_done"
+        },
+        {
+          "id": "FSM-04-TR-11",
+          "drawio_cell_id": "28",
+          "from": "ST_REPEAT_CHK",
+          "to": "ST_BURST_RUN",
+          "condition": "rep < repeat"
+        },
+        {
+          "id": "FSM-04-TR-12",
+          "drawio_cell_id": "30",
+          "from": "ST_REPEAT_CHK",
+          "to": "ST_MODE_DONE",
+          "condition": "rep == repeat"
+        },
+        {
+          "id": "FSM-04-TR-13",
+          "drawio_cell_id": "32",
+          "from": "ST_MODE_DONE",
+          "to": "ST_FORCE_STOP",
+          "condition": "unconditional"
+        }
+      ],
+      "traceability": {
+        "sheet_id": "FSM-04",
+        "source_sheet": "inputs/fsm/mode_repeat_fsm.xml",
+        "shard_file": "02_extract/shards/fsm_mode_repeat.json",
+        "spec_sections": [
+          "5.1.3",
+          "5.5"
+        ],
+        "fsm_png": "assets/fsm_png/mode_repeat_fsm.png",
+        "waveform_json": "assets/waveform_json/mode_repeat_timing.json",
+        "waveform_png": "assets/waveform_png/mode_repeat_timing.png"
+      }
+    },
+    {
+      "id": "FSM-05",
+      "name": "irq_ctrl_fsm",
+      "kind": "sub_fsm",
+      "functional_group": "Sticky Interrupt & EOI Controller (5.1.5, 5.6)",
+      "description": "This sub-FSM latches Channel Done (irq_status[N_CH-1:0]) and Configuration Error (irq_status[2*N_CH-1:N_CH]) events, applies irq_enable, and clears sticky bits via irq_eoi with hardware set priority (FR06).",
+      "owner_modules": [
+        "pwm_interrupt_controller"
+      ],
+      "reset_state": "ST_IRQ_IDLE",
+      "coding_attributes": {
+        "enum_explicit_logic_width": true,
+        "fsm_encoding": "auto",
+        "fsm_safe_state": "reset_state",
+        "rules": [
+          "RULE-26",
+          "RULE-33",
+          "RULE-34"
+        ]
+      },
+      "counts": {
+        "states": 6,
+        "decisions": 2,
+        "total_nodes": 8,
+        "transitions": 9
+      },
+      "states": [
+        {
+          "name": "ST_CFG_ERR",
+          "node_type": "state",
+          "drawio_cell_id": "2",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_MODE_DONE",
+          "node_type": "state",
+          "drawio_cell_id": "3",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_STATUS_STICKY",
+          "node_type": "state",
+          "drawio_cell_id": "4",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_PENDING_MASKED",
+          "node_type": "state",
+          "drawio_cell_id": "6",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_IRQ_ASSERT",
+          "node_type": "state",
+          "drawio_cell_id": "7",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_IRQ_CLEAR",
+          "node_type": "state",
+          "drawio_cell_id": "9",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "decisions": [
+        {
+          "name": "ST_MASK_CHECK",
+          "node_type": "decision",
+          "drawio_cell_id": "5",
+          "spec_group": null,
+          "description": ""
+        },
+        {
+          "name": "ST_EOI_PRIO_EVAL",
+          "node_type": "decision",
+          "drawio_cell_id": "8",
+          "spec_group": null,
+          "description": ""
+        }
+      ],
+      "transitions": [
+        {
+          "id": "FSM-05-TR-01",
+          "drawio_cell_id": "10",
+          "from": "ST_CFG_ERR",
+          "to": "ST_STATUS_STICKY",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-05-TR-02",
+          "drawio_cell_id": "11",
+          "from": "ST_MODE_DONE",
+          "to": "ST_STATUS_STICKY",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-05-TR-03",
+          "drawio_cell_id": "12",
+          "from": "ST_STATUS_STICKY",
+          "to": "ST_MASK_CHECK",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-05-TR-04",
+          "drawio_cell_id": "13",
+          "from": "ST_MASK_CHECK",
+          "to": "ST_PENDING_MASKED",
+          "condition": "irq_enable[k] == 0"
+        },
+        {
+          "id": "FSM-05-TR-05",
+          "drawio_cell_id": "15",
+          "from": "ST_MASK_CHECK",
+          "to": "ST_IRQ_ASSERT",
+          "condition": "irq_enable[k] == 1"
+        },
+        {
+          "id": "FSM-05-TR-06",
+          "drawio_cell_id": "17",
+          "from": "ST_PENDING_MASKED",
+          "to": "ST_EOI_PRIO_EVAL",
+          "condition": "unconditional"
+        },
+        {
+          "id": "FSM-05-TR-07",
+          "drawio_cell_id": "18",
+          "from": "ST_IRQ_ASSERT",
+          "to": "ST_EOI_PRIO_EVAL",
+          "condition": "irq_eoi[k] == 1"
+        },
+        {
+          "id": "FSM-05-TR-08",
+          "drawio_cell_id": "20",
+          "from": "ST_EOI_PRIO_EVAL",
+          "to": "ST_STATUS_STICKY",
+          "condition": "new_evt == 1 (prio)"
+        },
+        {
+          "id": "FSM-05-TR-09",
+          "drawio_cell_id": "22",
+          "from": "ST_EOI_PRIO_EVAL",
+          "to": "ST_IRQ_CLEAR",
+          "condition": "new_evt == 0 (clear)"
+        }
+      ],
+      "traceability": {
+        "sheet_id": "FSM-05",
+        "source_sheet": "inputs/fsm/irq_ctrl_fsm.xml",
+        "shard_file": "02_extract/shards/fsm_irq_ctrl.json",
+        "spec_sections": [
+          "5.1.5",
+          "5.6"
+        ],
+        "fsm_png": "assets/fsm_png/irq_ctrl_fsm.png",
+        "waveform_json": "assets/waveform_json/irq_ctrl_timing.json",
+        "waveform_png": "assets/waveform_png/irq_ctrl_timing.png"
+      }
+    }
+  ]
+}

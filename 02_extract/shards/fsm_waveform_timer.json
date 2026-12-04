@@ -1,0 +1,365 @@
+{
+  "shard_type": "fsm",
+  "fsm_name": "waveform_timer_fsm",
+  "sheet_id": "FSM-03",
+  "functional_group": "Waveform & Timer Engine (5.1.4, 5.4)",
+  "spec_summary": {
+    "section": "5.4",
+    "title": "PWM Waveform & Timer Engine",
+    "fsm_name": "waveform_timer_fsm",
+    "description": "This sub-FSM implements the per-channel Prescaler (DIV), Period Tick Counter (PERIOD), Phase Delay comparator (PHASE), Pulse Width comparator (WIDTH), and Polarity inversion (FR01, FR02).",
+    "assets": [
+      {
+        "alt": "Waveform & Timer Engine FSM",
+        "path": "assets/fsm_png/waveform_timer_fsm.png"
+      },
+      {
+        "alt": "PWM Waveform & Timer Engine timing",
+        "path": "assets/waveform_png/waveform_timer_timing.png"
+      }
+    ]
+  },
+  "spec_states": {
+    "section": "5.1.4",
+    "title": "Waveform & Timer Engine States",
+    "states": [
+      {
+        "name": "ST_TMR_INIT",
+        "description": "Initializes PSC_CNT[i] = 0 and PERIOD_CNT[i] = 0 when the channel starts running."
+      },
+      {
+        "name": "ST_PSC_COUNT",
+        "description": "Increments PSC_CNT[i] on each clk cycle while psc_cnt < div. When PSC_CNT[i] == ACT_DIV[i], wraps PSC_CNT[i] to 0, asserts tick_en, and advances to ST_WIN_EVAL."
+      },
+      {
+        "name": "ST_WIN_EVAL",
+        "description": "Compares PERIOD_CNT[i] against ACT_PHASE[i] and ACT_PHASE[i] + ACT_WIDTH[i] to determine the waveform phase region."
+      },
+      {
+        "name": "ST_PHASE_DELAY",
+        "description": "Drives pwm_out[i] to the inactive polarity level while PERIOD_CNT[i] < ACT_PHASE[i]."
+      },
+      {
+        "name": "ST_PULSE_ACTIVE",
+        "description": "Drives pwm_out[i] to the active polarity level (~ACT_CTRL[i].POLARITY) while ACT_PHASE[i] <= PERIOD_CNT[i] < ACT_PHASE[i] + ACT_WIDTH[i]."
+      },
+      {
+        "name": "ST_PULSE_INACTIVE",
+        "description": "Drives pwm_out[i] to the inactive polarity level while PERIOD_CNT[i] >= ACT_PHASE[i] + ACT_WIDTH[i]."
+      },
+      {
+        "name": "ST_PERIOD_INC",
+        "description": "Increments PERIOD_CNT[i] on each tick_en while cnt < period - 1 and loops back to ST_PSC_COUNT."
+      },
+      {
+        "name": "ST_PERIOD_WRAP",
+        "description": "Wraps PERIOD_CNT[i] to 0 when cnt == period - 1 and generates the period_boundary trigger for shadow updates and mode/repeat evaluation."
+      }
+    ]
+  },
+  "drawio_fsm": {
+    "sheet_id": "FSM-03",
+    "tab_name": "waveform_timer_fsm",
+    "xml_diagram_name": "Page-1",
+    "diagram_id": "vvR66memqLjeg8nbLVtZ",
+    "standalone_file": "inputs/fsm/waveform_timer_fsm.xml",
+    "functional_group": "Waveform & Timer Engine (5.1.4, 5.4)",
+    "cell_count": 29,
+    "counts": {
+      "states": 7,
+      "decisions": 1,
+      "transitions": 12,
+      "annotations": 0
+    },
+    "states": [
+      {
+        "id": "2",
+        "name": "ST_TMR_INIT",
+        "fill_color": "#a20025",
+        "geometry": {
+          "x": 280,
+          "y": 150,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "3",
+        "name": "ST_PSC_COUNT",
+        "fill_color": "#a20025",
+        "geometry": {
+          "x": 280,
+          "y": 260,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "5",
+        "name": "ST_PHASE_DELAY",
+        "fill_color": "#a20025",
+        "geometry": {
+          "x": 110,
+          "y": 500,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "6",
+        "name": "ST_PULSE_ACTIVE",
+        "fill_color": "#a20025",
+        "geometry": {
+          "x": 280,
+          "y": 500,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "7",
+        "name": "ST_PULSE_INACTIVE",
+        "fill_color": "#a20025",
+        "geometry": {
+          "x": 470,
+          "y": 500,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "8",
+        "name": "ST_PERIOD_INC",
+        "fill_color": "#a20025",
+        "geometry": {
+          "x": 280,
+          "y": 630,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "9",
+        "name": "ST_PERIOD_WRAP",
+        "fill_color": "#a20025",
+        "geometry": {
+          "x": 280,
+          "y": 750,
+          "width": 150,
+          "height": 60
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "4",
+        "name": "ST_WIN_EVAL",
+        "fill_color": "#60a917",
+        "geometry": {
+          "x": 280,
+          "y": 370,
+          "width": 150,
+          "height": 75
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "id": "10",
+        "from_id": "2",
+        "from_state": "ST_TMR_INIT",
+        "to_id": "3",
+        "to_state": "ST_PSC_COUNT",
+        "condition": "unconditional"
+      },
+      {
+        "id": "11",
+        "from_id": "3",
+        "from_state": "ST_PSC_COUNT",
+        "to_id": "3",
+        "to_state": "ST_PSC_COUNT",
+        "condition": "psc_cnt < div"
+      },
+      {
+        "id": "13",
+        "from_id": "3",
+        "from_state": "ST_PSC_COUNT",
+        "to_id": "4",
+        "to_state": "ST_WIN_EVAL",
+        "condition": "tick_en"
+      },
+      {
+        "id": "15",
+        "from_id": "4",
+        "from_state": "ST_WIN_EVAL",
+        "to_id": "5",
+        "to_state": "ST_PHASE_DELAY",
+        "condition": "cnt < phase"
+      },
+      {
+        "id": "17",
+        "from_id": "4",
+        "from_state": "ST_WIN_EVAL",
+        "to_id": "6",
+        "to_state": "ST_PULSE_ACTIVE",
+        "condition": "phase <= cnt < phase+width"
+      },
+      {
+        "id": "19",
+        "from_id": "4",
+        "from_state": "ST_WIN_EVAL",
+        "to_id": "7",
+        "to_state": "ST_PULSE_INACTIVE",
+        "condition": "cnt >= phase+width"
+      },
+      {
+        "id": "21",
+        "from_id": "5",
+        "from_state": "ST_PHASE_DELAY",
+        "to_id": "8",
+        "to_state": "ST_PERIOD_INC",
+        "condition": "unconditional"
+      },
+      {
+        "id": "22",
+        "from_id": "6",
+        "from_state": "ST_PULSE_ACTIVE",
+        "to_id": "8",
+        "to_state": "ST_PERIOD_INC",
+        "condition": "unconditional"
+      },
+      {
+        "id": "23",
+        "from_id": "7",
+        "from_state": "ST_PULSE_INACTIVE",
+        "to_id": "8",
+        "to_state": "ST_PERIOD_INC",
+        "condition": "unconditional"
+      },
+      {
+        "id": "24",
+        "from_id": "8",
+        "from_state": "ST_PERIOD_INC",
+        "to_id": "3",
+        "to_state": "ST_PSC_COUNT",
+        "condition": "cnt < period - 1"
+      },
+      {
+        "id": "26",
+        "from_id": "8",
+        "from_state": "ST_PERIOD_INC",
+        "to_id": "9",
+        "to_state": "ST_PERIOD_WRAP",
+        "condition": "cnt == period - 1"
+      },
+      {
+        "id": "28",
+        "from_id": "9",
+        "from_state": "ST_PERIOD_WRAP",
+        "to_id": "3",
+        "to_state": "ST_PSC_COUNT",
+        "condition": "unconditional"
+      }
+    ],
+    "annotations": [],
+    "warnings": [
+      "Standalone XML uses default internal diagram tab name \"Page-1\" instead of \"waveform_timer_fsm\"."
+    ],
+    "sha256": "623ffcaf0a95e6e07896df7b3a869c0ab923168b5c03bed71d4f7575db303c5b",
+    "master_tab_parity": true
+  },
+  "waveform_timing": {
+    "signal": [
+      {
+        "name": "clk",
+        "wave": "P......................."
+      },
+      {
+        "name": "rst_n",
+        "wave": "01.......................",
+        "phase": 0.5
+      },
+      {
+        "name": "cmd_start",
+        "wave": "0..10....................",
+        "phase": 0.5
+      },
+      {
+        "name": "cmd_stop",
+        "wave": "0.....................10.",
+        "phase": 0.5
+      },
+      {
+        "name": "ch_running",
+        "wave": "0..1..................0."
+      },
+      {},
+      {
+        "name": "PSC_CNT",
+        "wave": "=...==================..",
+        "data": [
+          "0",
+          "1",
+          "0",
+          "1",
+          "0",
+          "1",
+          "0",
+          "1",
+          "0",
+          "1",
+          "0",
+          "1",
+          "0",
+          "1",
+          "0",
+          "1",
+          "0",
+          "1",
+          "0"
+        ]
+      },
+      {
+        "name": "tick_en",
+        "wave": "0...101010101010101010.."
+      },
+      {
+        "name": "PERIOD_CNT",
+        "wave": "=....=.=.=.=.=.=.=.=.==.",
+        "data": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "0",
+          "1",
+          "2",
+          "3",
+          "0",
+          "1",
+          "0"
+        ]
+      },
+      {
+        "name": "period_boundary",
+        "wave": "0.........10......10...."
+      },
+      {},
+      {
+        "name": "active_window",
+        "wave": "0....1...0...1...0...10."
+      },
+      {
+        "name": "pwm_out",
+        "wave": "0....1...0...1...0...10."
+      }
+    ],
+    "head": {
+      "text": "Timer Engine | DIV=1 | PERIOD=4 | WIDTH=2 | PHASE=1",
+      "tick": 0
+    },
+    "config": {
+      "hscale": 1
+    }
+  }
+}

@@ -1,0 +1,305 @@
+{
+  "shard_type": "fsm",
+  "fsm_name": "irq_ctrl_fsm",
+  "sheet_id": "FSM-05",
+  "functional_group": "Sticky Interrupt & EOI Controller (5.1.5, 5.6)",
+  "spec_summary": {
+    "section": "5.6",
+    "title": "Sticky Interrupt & EOI Controller",
+    "fsm_name": "irq_ctrl_fsm",
+    "description": "This sub-FSM latches Channel Done (irq_status[N_CH-1:0]) and Configuration Error (irq_status[2*N_CH-1:N_CH]) events, applies irq_enable, and clears sticky bits via irq_eoi with hardware set priority (FR06).",
+    "assets": [
+      {
+        "alt": "Sticky Interrupt & EOI Controller FSM",
+        "path": "assets/fsm_png/irq_ctrl_fsm.png"
+      },
+      {
+        "alt": "Sticky Interrupt & EOI Controller FSM",
+        "path": "assets/waveform_png/irq_ctrl_timing.png"
+      }
+    ]
+  },
+  "spec_states": {
+    "section": "5.1.5",
+    "title": "Sticky Interrupt & EOI Controller States",
+    "states": [
+      {
+        "name": "ST_CFG_ERR",
+        "description": "Latches a Configuration Error event (cfg_err_evt[i]) for bit N_CH + i when an invalid configuration is rejected on cmd_apply."
+      },
+      {
+        "name": "ST_MODE_DONE",
+        "description": "Latches a Channel Done event (ch_done_evt[i]) for bit i when One-shot or Burst execution finishes its required period(s)."
+      },
+      {
+        "name": "ST_STATUS_STICKY",
+        "description": "Sets and holds irq_status[k] = 1."
+      },
+      {
+        "name": "ST_MASK_CHECK",
+        "description": "Checks irq_enable[k] to determine whether the pending status bit asserts the external irq pin."
+      },
+      {
+        "name": "ST_PENDING_MASKED",
+        "description": "Holds irq_status[k] = 1 with irq unasserted (irq_enable[k] == 0) until enabled or cleared by irq_eoi[k]."
+      },
+      {
+        "name": "ST_IRQ_ASSERT",
+        "description": "Drives global irq = 1 while irq_status[k] & irq_enable[k] is active."
+      },
+      {
+        "name": "ST_EOI_PRIO_EVAL",
+        "description": "Evaluates irq_eoi[k] == 1 at the rising clock edge; if a new hardware event occurs simultaneously (new_evt == 1), keeps irq_status[k] = 1 (ST_STATUS_STICKY), otherwise clears the bit (ST_IRQ_CLEAR)."
+      },
+      {
+        "name": "ST_IRQ_CLEAR",
+        "description": "Holds irq_status[k] = 0 until the next hardware event."
+      }
+    ]
+  },
+  "drawio_fsm": {
+    "sheet_id": "FSM-05",
+    "tab_name": "irq_ctrl_fsm",
+    "xml_diagram_name": "Page-1",
+    "diagram_id": "gF8elAZMcUsb7---PF1H",
+    "standalone_file": "inputs/fsm/irq_ctrl_fsm.xml",
+    "functional_group": "Sticky Interrupt & EOI Controller (5.1.5, 5.6)",
+    "cell_count": 24,
+    "counts": {
+      "states": 6,
+      "decisions": 2,
+      "transitions": 9,
+      "annotations": 0
+    },
+    "states": [
+      {
+        "id": "2",
+        "name": "ST_CFG_ERR",
+        "fill_color": "#e51400",
+        "geometry": {
+          "x": 210,
+          "y": 160,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "3",
+        "name": "ST_MODE_DONE",
+        "fill_color": "#e51400",
+        "geometry": {
+          "x": 400,
+          "y": 160,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "4",
+        "name": "ST_STATUS_STICKY",
+        "fill_color": "#e51400",
+        "geometry": {
+          "x": 310,
+          "y": 270,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "6",
+        "name": "ST_PENDING_MASKED",
+        "fill_color": "#e51400",
+        "geometry": {
+          "x": 120,
+          "y": 530,
+          "width": 160,
+          "height": 60
+        }
+      },
+      {
+        "id": "7",
+        "name": "ST_IRQ_ASSERT",
+        "fill_color": "#e51400",
+        "geometry": {
+          "x": 310,
+          "y": 530,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "9",
+        "name": "ST_IRQ_CLEAR",
+        "fill_color": "#e51400",
+        "geometry": {
+          "x": 310,
+          "y": 790,
+          "width": 150,
+          "height": 60
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "5",
+        "name": "ST_MASK_CHECK",
+        "fill_color": "#60a917",
+        "geometry": {
+          "x": 305,
+          "y": 390,
+          "width": 160,
+          "height": 75
+        }
+      },
+      {
+        "id": "8",
+        "name": "ST_EOI_PRIO_EVAL",
+        "fill_color": "#60a917",
+        "geometry": {
+          "x": 305,
+          "y": 660,
+          "width": 160,
+          "height": 75
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "id": "10",
+        "from_id": "2",
+        "from_state": "ST_CFG_ERR",
+        "to_id": "4",
+        "to_state": "ST_STATUS_STICKY",
+        "condition": "unconditional"
+      },
+      {
+        "id": "11",
+        "from_id": "3",
+        "from_state": "ST_MODE_DONE",
+        "to_id": "4",
+        "to_state": "ST_STATUS_STICKY",
+        "condition": "unconditional"
+      },
+      {
+        "id": "12",
+        "from_id": "4",
+        "from_state": "ST_STATUS_STICKY",
+        "to_id": "5",
+        "to_state": "ST_MASK_CHECK",
+        "condition": "unconditional"
+      },
+      {
+        "id": "13",
+        "from_id": "5",
+        "from_state": "ST_MASK_CHECK",
+        "to_id": "6",
+        "to_state": "ST_PENDING_MASKED",
+        "condition": "irq_enable[k] == 0"
+      },
+      {
+        "id": "15",
+        "from_id": "5",
+        "from_state": "ST_MASK_CHECK",
+        "to_id": "7",
+        "to_state": "ST_IRQ_ASSERT",
+        "condition": "irq_enable[k] == 1"
+      },
+      {
+        "id": "17",
+        "from_id": "6",
+        "from_state": "ST_PENDING_MASKED",
+        "to_id": "8",
+        "to_state": "ST_EOI_PRIO_EVAL",
+        "condition": "unconditional"
+      },
+      {
+        "id": "18",
+        "from_id": "7",
+        "from_state": "ST_IRQ_ASSERT",
+        "to_id": "8",
+        "to_state": "ST_EOI_PRIO_EVAL",
+        "condition": "irq_eoi[k] == 1"
+      },
+      {
+        "id": "20",
+        "from_id": "8",
+        "from_state": "ST_EOI_PRIO_EVAL",
+        "to_id": "4",
+        "to_state": "ST_STATUS_STICKY",
+        "condition": "new_evt == 1 (prio)"
+      },
+      {
+        "id": "22",
+        "from_id": "8",
+        "from_state": "ST_EOI_PRIO_EVAL",
+        "to_id": "9",
+        "to_state": "ST_IRQ_CLEAR",
+        "condition": "new_evt == 0 (clear)"
+      }
+    ],
+    "annotations": [],
+    "warnings": [
+      "Standalone XML uses default internal diagram tab name \"Page-1\" instead of \"irq_ctrl_fsm\"."
+    ],
+    "sha256": "c1bf594483576f56a1f0ff28008fb6edc0cdfe9a367a488ccb9b925ff96e637b",
+    "master_tab_parity": true
+  },
+  "waveform_timing": {
+    "signal": [
+      {
+        "name": "clk",
+        "wave": "P..........."
+      },
+      {},
+      {
+        "name": "ch_done_evt[0]",
+        "wave": "0.10.........",
+        "phase": 0.5
+      },
+      {
+        "name": "cfg_err_evt[0]",
+        "wave": "0...10..10...",
+        "phase": 0.5
+      },
+      {},
+      {
+        "name": "irq_enable[0]",
+        "wave": "0..1........"
+      },
+      {
+        "name": "irq_enable[8]",
+        "wave": "1..........."
+      },
+      {
+        "name": "irq_eoi[0]",
+        "wave": "0.....10.....",
+        "phase": 0.5
+      },
+      {
+        "name": "irq_eoi[8]",
+        "wave": "0.......1010.",
+        "phase": 0.5
+      },
+      {},
+      {
+        "name": "irq_status[0]",
+        "wave": "0.1...0....."
+      },
+      {
+        "name": "irq_status[8]",
+        "wave": "0...1.....0."
+      },
+      {
+        "name": "irq",
+        "wave": "0..1......0."
+      }
+    ],
+    "head": {
+      "text": "Sticky Interrupt & EOI | CH0, N_CH=8",
+      "tick": 0
+    },
+    "config": {
+      "hscale": 1
+    }
+  }
+}

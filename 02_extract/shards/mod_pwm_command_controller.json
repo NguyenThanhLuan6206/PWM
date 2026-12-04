@@ -1,0 +1,951 @@
+{
+  "shard_type": "module",
+  "target_module": "pwm_command_controller",
+  "spec": {
+    "section": "6.2",
+    "title": "Command Controller",
+    "spec_tag": "Command_Controller",
+    "rtl_module": "pwm_command_controller",
+    "top_wrapper": null,
+    "source_sheet": "inputs/design/Command_Controller.xml",
+    "applicable_coding_rules": [
+      "RULE-01",
+      "RULE-03",
+      "RULE-06",
+      "RULE-07",
+      "RULE-08",
+      "RULE-09",
+      "RULE-10",
+      "RULE-11",
+      "RULE-15",
+      "RULE-24",
+      "RULE-27",
+      "RULE-35"
+    ],
+    "overview_summary": "The Command Controller processes external command inputs (cmd_apply, cmd_start, cmd_stop) and the channel selection bitmask (cmd_ch_mask[N_CH-1:0]) to generate synchronous, single-cycle per-channel command pulses (apply_pulse, start_pulse, stop_pulse) for the PWM Channel Array.",
+    "parameters": [
+      {
+        "name": "N_CH",
+        "description": "Number of PWM channels (default 8)."
+      }
+    ],
+    "ports": [
+      {
+        "name": "clk",
+        "direction": "Input",
+        "width": "1",
+        "description": "System clock signal."
+      },
+      {
+        "name": "rst_n",
+        "direction": "Input",
+        "width": "1",
+        "description": "Active-low reset signal."
+      },
+      {
+        "name": "cmd_apply",
+        "direction": "Input",
+        "width": "1",
+        "description": "Rising-edge triggered configuration apply command (Pending $\\rightarrow$ Active)."
+      },
+      {
+        "name": "cmd_start",
+        "direction": "Input",
+        "width": "1",
+        "description": "Rising-edge triggered channel start command."
+      },
+      {
+        "name": "cmd_stop",
+        "direction": "Input",
+        "width": "1",
+        "description": "Rising-edge triggered channel stop command."
+      },
+      {
+        "name": "cmd_ch_mask",
+        "direction": "Input",
+        "width": "N_CH",
+        "description": "Channel target bitmask (Bit i = 1: target Channel i, Bit i = 0: ignore Channel i)."
+      },
+      {
+        "name": "apply_pulse",
+        "direction": "Output",
+        "width": "N_CH",
+        "description": "Per-channel 1-cycle configuration apply trigger pulse vector (apply_pulse[N_CH-1:0])."
+      },
+      {
+        "name": "start_pulse",
+        "direction": "Output",
+        "width": "N_CH",
+        "description": "Per-channel 1-cycle start trigger pulse vector (start_pulse[N_CH-1:0])."
+      },
+      {
+        "name": "stop_pulse",
+        "direction": "Output",
+        "width": "N_CH",
+        "description": "Per-channel 1-cycle stop trigger pulse vector (stop_pulse[N_CH-1:0])."
+      }
+    ],
+    "internal_blocks": [
+      {
+        "name": "Delayed Input Registers (1-Bit D Flip-Flops)",
+        "details": [
+          "On !rst_n: cmd_apply_d <= 1'b0, cmd_start_d <= 1'b0, cmd_stop_d <= 1'b0."
+        ]
+      },
+      {
+        "name": "Rising-Edge Detectors",
+        "details": [
+          "apply_edge = cmd_apply & ~cmd_apply_d"
+        ]
+      },
+      {
+        "name": "Priority Gating & Channel Mask Distribution",
+        "details": [
+          "apply_pulse[N_CH-1:0] = {N_CH{apply_edge}} & cmd_ch_mask[N_CH-1:0]"
+        ]
+      }
+    ]
+  },
+  "related_registers": [],
+  "drawio_sheet": {
+    "sheet_id": "SCH-02",
+    "tab_name": "Command_Controller",
+    "xml_diagram_name": "Page-1",
+    "diagram_id": "4d5_tI9az01-30N-Z7Yz",
+    "standalone_file": "inputs/design/Command_Controller.xml",
+    "target_module": "pwm_command_controller",
+    "cell_count": 62,
+    "counts": {
+      "blocks": 15,
+      "text_labels": 9,
+      "connections": 30,
+      "logic_gates": 11
+    },
+    "blocks": [
+      {
+        "id": "2",
+        "parent": "1",
+        "kind": "logic_gate_generic",
+        "label": "",
+        "geometry": {
+          "x": 310,
+          "y": 130,
+          "width": 100,
+          "height": 90
+        },
+        "shape": "mxgraph.electrical.logic_gates.d_type_flip-flop_with_clear_2"
+      },
+      {
+        "id": "7",
+        "parent": "1",
+        "kind": "logic_gate_and",
+        "label": "",
+        "geometry": {
+          "x": 550,
+          "y": 100,
+          "width": 100,
+          "height": 60
+        },
+        "shape": "mxgraph.electrical.logic_gates.logic_gate",
+        "operation": "and"
+      },
+      {
+        "id": "9",
+        "parent": "1",
+        "kind": "logic_gate_generic",
+        "label": "",
+        "geometry": {
+          "x": 430,
+          "y": 147,
+          "width": 50,
+          "height": 30
+        },
+        "shape": "mxgraph.electrical.logic_gates.inverter_2"
+      },
+      {
+        "id": "12",
+        "parent": "1",
+        "kind": "logic_gate_generic",
+        "label": "",
+        "geometry": {
+          "x": 310,
+          "y": 295,
+          "width": 100,
+          "height": 90
+        },
+        "shape": "mxgraph.electrical.logic_gates.d_type_flip-flop_with_clear_2"
+      },
+      {
+        "id": "17",
+        "parent": "1",
+        "kind": "logic_gate_and",
+        "label": "",
+        "geometry": {
+          "x": 550,
+          "y": 265,
+          "width": 100,
+          "height": 60
+        },
+        "shape": "mxgraph.electrical.logic_gates.logic_gate",
+        "operation": "and"
+      },
+      {
+        "id": "19",
+        "parent": "1",
+        "kind": "logic_gate_generic",
+        "label": "",
+        "geometry": {
+          "x": 430,
+          "y": 312,
+          "width": 50,
+          "height": 30
+        },
+        "shape": "mxgraph.electrical.logic_gates.inverter_2"
+      },
+      {
+        "id": "22",
+        "parent": "1",
+        "kind": "logic_gate_generic",
+        "label": "",
+        "geometry": {
+          "x": 310,
+          "y": 460,
+          "width": 100,
+          "height": 90
+        },
+        "shape": "mxgraph.electrical.logic_gates.d_type_flip-flop_with_clear_2"
+      },
+      {
+        "id": "27",
+        "parent": "1",
+        "kind": "logic_gate_and",
+        "label": "",
+        "geometry": {
+          "x": 550,
+          "y": 430,
+          "width": 100,
+          "height": 60
+        },
+        "shape": "mxgraph.electrical.logic_gates.logic_gate",
+        "operation": "and"
+      },
+      {
+        "id": "29",
+        "parent": "1",
+        "kind": "logic_gate_generic",
+        "label": "",
+        "geometry": {
+          "x": 430,
+          "y": 477,
+          "width": 50,
+          "height": 30
+        },
+        "shape": "mxgraph.electrical.logic_gates.inverter_2"
+      },
+      {
+        "id": "35",
+        "parent": "1",
+        "kind": "graphic_shape",
+        "label": "",
+        "geometry": {
+          "x": 375,
+          "y": 670,
+          "width": 10,
+          "height": 200
+        }
+      },
+      {
+        "id": "38",
+        "parent": "1",
+        "kind": "logic_gate_generic",
+        "label": "",
+        "geometry": {
+          "x": 244,
+          "y": 767,
+          "width": 33.33,
+          "height": 20
+        },
+        "shape": "mxgraph.electrical.logic_gates.inverter_2"
+      },
+      {
+        "id": "40",
+        "parent": "1",
+        "kind": "logic_gate_and",
+        "label": "",
+        "geometry": {
+          "x": 295,
+          "y": 755,
+          "width": 50,
+          "height": 30
+        },
+        "shape": "mxgraph.electrical.logic_gates.logic_gate",
+        "operation": "and"
+      },
+      {
+        "id": "48",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "&bitwise",
+        "geometry": {
+          "x": 517,
+          "y": 709,
+          "width": 43,
+          "height": 43
+        }
+      },
+      {
+        "id": "51",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "&bitwise",
+        "geometry": {
+          "x": 517,
+          "y": 759.5,
+          "width": 43,
+          "height": 43
+        }
+      },
+      {
+        "id": "54",
+        "parent": "1",
+        "kind": "functional_block",
+        "label": "&bitwise",
+        "geometry": {
+          "x": 517,
+          "y": 809,
+          "width": 43,
+          "height": 43
+        }
+      }
+    ],
+    "labels": [
+      {
+        "id": "3",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cmd_apply",
+        "geometry": {
+          "x": 180,
+          "y": 90,
+          "width": 70,
+          "height": 30
+        }
+      },
+      {
+        "id": "13",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cmd_start",
+        "geometry": {
+          "x": 180,
+          "y": 255,
+          "width": 70,
+          "height": 30
+        }
+      },
+      {
+        "id": "23",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cmd_stop",
+        "geometry": {
+          "x": 180,
+          "y": 420,
+          "width": 70,
+          "height": 30
+        }
+      },
+      {
+        "id": "37",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "apply_edge",
+        "geometry": {
+          "x": 155,
+          "y": 705,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "44",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "stop_edge",
+        "geometry": {
+          "x": 155,
+          "y": 762,
+          "width": 60,
+          "height": 30
+        }
+      },
+      {
+        "id": "56",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cmd_ch_mask",
+        "geometry": {
+          "x": 405,
+          "y": 726,
+          "width": 80,
+          "height": 30
+        }
+      },
+      {
+        "id": "58",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cmd_ch_mask",
+        "geometry": {
+          "x": 405,
+          "y": 776,
+          "width": 80,
+          "height": 30
+        }
+      },
+      {
+        "id": "60",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "cmd_ch_mask",
+        "geometry": {
+          "x": 406,
+          "y": 826,
+          "width": 80,
+          "height": 30
+        }
+      },
+      {
+        "id": "61",
+        "parent": "1",
+        "kind": "text_label",
+        "label": "xN_CH",
+        "geometry": {
+          "x": 350,
+          "y": 640,
+          "width": 60,
+          "height": 30
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "4",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "3",
+        "source_label": "cmd_apply",
+        "target_id": "2",
+        "target_label": "logic_gate_generic",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "5",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "7",
+        "source_label": "logic_gate_and",
+        "target_id": null,
+        "target_label": null,
+        "labels": [
+          "apply_edge"
+        ],
+        "geometry": {
+          "relative": true,
+          "targetPoint": {
+            "x": 739.9999999999999,
+            "y": 129.84337349397595
+          }
+        }
+      },
+      {
+        "id": "8",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "3",
+        "source_label": "cmd_apply",
+        "target_id": "7",
+        "target_label": "logic_gate_and",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "waypoints": [
+            {
+              "x": 500,
+              "y": 105
+            },
+            {
+              "x": 500,
+              "y": 115
+            }
+          ]
+        }
+      },
+      {
+        "id": "10",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "2",
+        "source_label": "logic_gate_generic",
+        "target_id": "9",
+        "target_label": "logic_gate_generic",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "11",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "9",
+        "source_label": "logic_gate_generic",
+        "target_id": "7",
+        "target_label": "logic_gate_and",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "waypoints": [
+            {
+              "x": 500,
+              "y": 162
+            },
+            {
+              "x": 500,
+              "y": 145
+            }
+          ]
+        }
+      },
+      {
+        "id": "14",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "13",
+        "source_label": "cmd_start",
+        "target_id": "12",
+        "target_label": "logic_gate_generic",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "15",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "17",
+        "source_label": "logic_gate_and",
+        "target_id": null,
+        "target_label": null,
+        "labels": [
+          "start_edge"
+        ],
+        "geometry": {
+          "relative": true,
+          "targetPoint": {
+            "x": 739.9999999999999,
+            "y": 294.84337349397595
+          }
+        }
+      },
+      {
+        "id": "18",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "13",
+        "source_label": "cmd_start",
+        "target_id": "17",
+        "target_label": "logic_gate_and",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "waypoints": [
+            {
+              "x": 500,
+              "y": 270
+            },
+            {
+              "x": 500,
+              "y": 280
+            }
+          ]
+        }
+      },
+      {
+        "id": "20",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "12",
+        "source_label": "logic_gate_generic",
+        "target_id": "19",
+        "target_label": "logic_gate_generic",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "21",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "19",
+        "source_label": "logic_gate_generic",
+        "target_id": "17",
+        "target_label": "logic_gate_and",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "waypoints": [
+            {
+              "x": 500,
+              "y": 327
+            },
+            {
+              "x": 500,
+              "y": 310
+            }
+          ]
+        }
+      },
+      {
+        "id": "24",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "23",
+        "source_label": "cmd_stop",
+        "target_id": "22",
+        "target_label": "logic_gate_generic",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "25",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "27",
+        "source_label": "logic_gate_and",
+        "target_id": null,
+        "target_label": null,
+        "labels": [
+          "stop_edge"
+        ],
+        "geometry": {
+          "relative": true,
+          "targetPoint": {
+            "x": 739.9999999999999,
+            "y": 459.84337349397595
+          }
+        }
+      },
+      {
+        "id": "28",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "23",
+        "source_label": "cmd_stop",
+        "target_id": "27",
+        "target_label": "logic_gate_and",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "waypoints": [
+            {
+              "x": 500,
+              "y": 435
+            },
+            {
+              "x": 500,
+              "y": 445
+            }
+          ]
+        }
+      },
+      {
+        "id": "30",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "22",
+        "source_label": "logic_gate_generic",
+        "target_id": "29",
+        "target_label": "logic_gate_generic",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "31",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "29",
+        "source_label": "logic_gate_generic",
+        "target_id": "27",
+        "target_label": "logic_gate_and",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "waypoints": [
+            {
+              "x": 500,
+              "y": 492
+            },
+            {
+              "x": 500,
+              "y": 475
+            }
+          ]
+        }
+      },
+      {
+        "id": "32",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "35",
+        "source_label": "graphic_shape",
+        "target_id": "48",
+        "target_label": "&bitwise",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "33",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "35",
+        "source_label": "graphic_shape",
+        "target_id": "51",
+        "target_label": "&bitwise",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "34",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "35",
+        "source_label": "graphic_shape",
+        "target_id": "54",
+        "target_label": "&bitwise",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "36",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "37",
+        "source_label": "apply_edge",
+        "target_id": "35",
+        "target_label": "graphic_shape",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "39",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "40",
+        "source_label": "logic_gate_and",
+        "target_id": "35",
+        "target_label": "graphic_shape",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "41",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "38",
+        "source_label": "logic_gate_generic",
+        "target_id": "40",
+        "target_label": "logic_gate_and",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "42",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "37",
+        "source_label": "apply_edge",
+        "target_id": "40",
+        "target_label": "logic_gate_and",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "43",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "44",
+        "source_label": "stop_edge",
+        "target_id": "35",
+        "target_label": "graphic_shape",
+        "labels": [],
+        "geometry": {
+          "relative": true,
+          "waypoints": [
+            {
+              "x": 225,
+              "y": 777
+            },
+            {
+              "x": 225,
+              "y": 820
+            }
+          ]
+        }
+      },
+      {
+        "id": "45",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "44",
+        "source_label": "stop_edge",
+        "target_id": "38",
+        "target_label": "logic_gate_generic",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "46",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "48",
+        "source_label": "&bitwise",
+        "target_id": null,
+        "target_label": null,
+        "labels": [
+          "apply_pulse[N_CH-1:0]"
+        ],
+        "geometry": {
+          "x": -0.5129,
+          "relative": true,
+          "targetPoint": {
+            "x": 695,
+            "y": 730
+          }
+        }
+      },
+      {
+        "id": "49",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "51",
+        "source_label": "&bitwise",
+        "target_id": null,
+        "target_label": null,
+        "labels": [
+          "start_pulse[N_CH-1:0]"
+        ],
+        "geometry": {
+          "x": -0.5115,
+          "relative": true,
+          "targetPoint": {
+            "x": 695,
+            "y": 781.09
+          }
+        }
+      },
+      {
+        "id": "52",
+        "parent": "1",
+        "kind": "output_wire",
+        "source_id": "54",
+        "source_label": "&bitwise",
+        "target_id": null,
+        "target_label": null,
+        "labels": [
+          "stop_pulse[N_CH-1:0]"
+        ],
+        "geometry": {
+          "x": -0.5129,
+          "relative": true,
+          "targetPoint": {
+            "x": 695,
+            "y": 830
+          }
+        }
+      },
+      {
+        "id": "55",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "56",
+        "source_label": "cmd_ch_mask",
+        "target_id": "48",
+        "target_label": "&bitwise",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "57",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "58",
+        "source_label": "cmd_ch_mask",
+        "target_id": "51",
+        "target_label": "&bitwise",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      },
+      {
+        "id": "59",
+        "parent": "1",
+        "kind": "internal_wire",
+        "source_id": "60",
+        "source_label": "cmd_ch_mask",
+        "target_id": "54",
+        "target_label": "&bitwise",
+        "labels": [],
+        "geometry": {
+          "relative": true
+        }
+      }
+    ],
+    "extracted_signal_labels": [
+      "apply_edge",
+      "apply_pulse[N_CH-1:0]",
+      "cmd_apply",
+      "cmd_ch_mask",
+      "cmd_start",
+      "cmd_stop",
+      "start_edge",
+      "start_pulse[N_CH-1:0]",
+      "stop_edge",
+      "stop_pulse[N_CH-1:0]",
+      "xN_CH"
+    ],
+    "warnings": [
+      "Standalone XML uses default internal diagram tab name \"Page-1\" instead of \"Command_Controller\"."
+    ],
+    "sha256": "7d7daa3a18ecaeec259e25c96857be86f6f71e87f2de212118cc1d47b26a44d5",
+    "master_tab_parity": true
+  }
+}

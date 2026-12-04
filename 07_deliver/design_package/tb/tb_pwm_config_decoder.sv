@@ -2,11 +2,11 @@
 `timescale 1ns/1ps
 
 module config_decoder_test #(
-    parameter N_CH = 8
+    parameter int N_CH = 8
 )(
     output logic done
 );
-    localparam CH_ID_W = (N_CH > 1) ? $clog2(N_CH) : 1;
+    localparam int CH_ID_W = (N_CH > 1) ? $clog2(N_CH) : 1;
     logic cfg_we;
     logic [CH_ID_W-1:0] cfg_ch_id;
     logic [N_CH-1:0] cfg_write_sel;
@@ -45,7 +45,7 @@ endmodule
 
 
 module tb_pwm_config_decoder;
-    wire [7:0] done;
+    logic [7:0] done;
     config_decoder_test #(.N_CH(1))  test_1  (.done(done[0]));
     config_decoder_test #(.N_CH(2))  test_2  (.done(done[1]));
     config_decoder_test #(.N_CH(3))  test_3  (.done(done[2]));
@@ -56,6 +56,8 @@ module tb_pwm_config_decoder;
     config_decoder_test #(.N_CH(32)) test_32 (.done(done[7]));
 
     initial begin
+        $dumpfile("sim_waveform/tb_pwm_config_decoder.vcd");
+        $dumpvars(0, tb_pwm_config_decoder.test_8);
         wait (&done);
         $display("--------------------------------");
         $display("ALL TESTS PASSED");

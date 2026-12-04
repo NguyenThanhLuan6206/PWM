@@ -1,0 +1,525 @@
+{
+  "shard_type": "registers",
+  "parameters": [
+    {
+      "name": "N_CH",
+      "default": 8,
+      "expression": null,
+      "description": "Number of PWM channels instantiated in the IP."
+    },
+    {
+      "name": "CNT_W",
+      "default": 32,
+      "expression": null,
+      "description": "Bit-width of the timer counters and timing configuration signals."
+    },
+    {
+      "name": "CH_ID_W",
+      "default": 3,
+      "expression": "(N_CH > 1) ? $clog2(N_CH) : 1",
+      "description": "Bit-width required to select a channel, derived from N_CH."
+    }
+  ],
+  "registers": {
+    "total_count": 17,
+    "summary_table": [
+      {
+        "Offset": "0x0000",
+        "Name": "PEND_CTRL[i]",
+        "Description": "Pending Control Register"
+      },
+      {
+        "Offset": "0x0004",
+        "Name": "PEND_PERIOD[i]",
+        "Description": "Pending Period Register"
+      },
+      {
+        "Offset": "0x0008",
+        "Name": "PEND_WIDTH[i]",
+        "Description": "Pending Width Register"
+      },
+      {
+        "Offset": "0x000C",
+        "Name": "PEND_PHASE[i]",
+        "Description": "Pending Phase Register"
+      },
+      {
+        "Offset": "0x0010",
+        "Name": "PEND_DIV[i]",
+        "Description": "Pending Divider Register"
+      },
+      {
+        "Offset": "0x0014",
+        "Name": "PEND_REPEAT[i]",
+        "Description": "Pending Repeat Register"
+      },
+      {
+        "Offset": "0x0018",
+        "Name": "ACT_CTRL[i]",
+        "Description": "Active Control Register"
+      },
+      {
+        "Offset": "0x001C",
+        "Name": "ACT_PERIOD[i]",
+        "Description": "Active Period Register"
+      },
+      {
+        "Offset": "0x0020",
+        "Name": "ACT_WIDTH[i]",
+        "Description": "Active Width Register"
+      },
+      {
+        "Offset": "0x0024",
+        "Name": "ACT_PHASE[i]",
+        "Description": "Active Phase Register"
+      },
+      {
+        "Offset": "0x0028",
+        "Name": "ACT_DIV[i]",
+        "Description": "Active Divider Register"
+      },
+      {
+        "Offset": "0x002C",
+        "Name": "ACT_REPEAT[i]",
+        "Description": "Active Repeat Register"
+      },
+      {
+        "Offset": "0x0030",
+        "Name": "PSC_CNT[i]",
+        "Description": "Prescaler Counter Register"
+      },
+      {
+        "Offset": "0x0034",
+        "Name": "PERIOD_CNT[i]",
+        "Description": "Period Tick Counter Register"
+      },
+      {
+        "Offset": "0x0038",
+        "Name": "REPEAT_CNT[i]",
+        "Description": "Burst Repeat Counter Register"
+      },
+      {
+        "Offset": "0x003C",
+        "Name": "CH_STAT",
+        "Description": "Channel Status Register"
+      },
+      {
+        "Offset": "0x0040",
+        "Name": "IRQ_STAT",
+        "Description": "Interrupt Status Register"
+      }
+    ],
+    "definitions": [
+      {
+        "section": "4.2",
+        "title": "Pending Control Register",
+        "name": "PEND_CTRL[i]",
+        "scope": "per_channel",
+        "offset": "0x0000",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:4",
+            "name": "Reserved",
+            "access": "RO",
+            "default": "28'b0",
+            "description": "Reserved. Must be kept at reset value (0)."
+          },
+          {
+            "bits": "3",
+            "name": "IDLE_LEVEL",
+            "access": "RW",
+            "default": "1'b0",
+            "description": "Pending Idle Output Level:; 0: Drive pwm_out[i] Low (0) when channel is idle/stopped.; 1: Drive pwm_out[i] High (1) when channel is idle/stopped."
+          },
+          {
+            "bits": "2",
+            "name": "POLARITY",
+            "access": "RW",
+            "default": "1'b0",
+            "description": "Pending Output Polarity:; 0: Active-high output.; 1: Active-low output."
+          },
+          {
+            "bits": "1:0",
+            "name": "MODE[1:0]",
+            "access": "RW",
+            "default": "2'b0",
+            "description": "Pending Operation Mode Select:; 00: Continuous Mode; 01: One-shot Mode; 10: Burst Mode; 11: Reserved / Invalid"
+          }
+        ]
+      },
+      {
+        "section": "4.3",
+        "title": "Pending Period Register",
+        "name": "PEND_PERIOD[i]",
+        "scope": "per_channel",
+        "offset": "0x0004",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "PERIOD[31:0]",
+            "access": "RW",
+            "default": "32'b0",
+            "description": "Pending PWM Period: Buffered number of prescaled timer ticks in one PWM period written via cfg_period. Must satisfy PERIOD > 0 upon cmd_apply."
+          }
+        ]
+      },
+      {
+        "section": "4.4",
+        "title": "Pending Width Register",
+        "name": "PEND_WIDTH[i]",
+        "scope": "per_channel",
+        "offset": "0x0008",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "WIDTH[31:0]",
+            "access": "RW",
+            "default": "32'b0",
+            "description": "Pending Active Pulse Width: Buffered number of prescaled timer ticks the PWM output remains Active per period written via cfg_width. Must satisfy WIDTH <= PERIOD upon cmd_apply."
+          }
+        ]
+      },
+      {
+        "section": "4.5",
+        "title": "Pending Phase Register",
+        "name": "PEND_PHASE[i]",
+        "scope": "per_channel",
+        "offset": "0x000C",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "PHASE[31:0]",
+            "access": "RW",
+            "default": "32'b0",
+            "description": "Pending Phase Delay: Buffered number of prescaled timer ticks from period start (0) before the Active pulse begins, written via cfg_phase. Must satisfy PHASE + WIDTH <= PERIOD upon cmd_apply."
+          }
+        ]
+      },
+      {
+        "section": "4.6",
+        "title": "Pending Divider Register",
+        "name": "PEND_DIV[i]",
+        "scope": "per_channel",
+        "offset": "0x0010",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "DIV[31:0]",
+            "access": "RW",
+            "default": "32'b0",
+            "description": "Pending Clock Prescaler Divider: Buffered clock division factor written via cfg_div. Divides clk by DIV + 1 ($f_{\\text{tick}} = f_{\\text{clk}} / (\\text{DIV} + 1)$)."
+          }
+        ]
+      },
+      {
+        "section": "4.7",
+        "title": "Pending Repeat Register",
+        "name": "PEND_REPEAT[i]",
+        "scope": "per_channel",
+        "offset": "0x0014",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "REPEAT[31:0]",
+            "access": "RW",
+            "default": "32'b0",
+            "description": "Pending Burst Repeat Count: Buffered number of PWM periods to generate in Burst Mode (MODE == 2'b10), written via cfg_repeat."
+          }
+        ]
+      },
+      {
+        "section": "4.8",
+        "title": "Active Control Register",
+        "name": "ACT_CTRL[i]",
+        "scope": "per_channel",
+        "offset": "0x0018",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:5",
+            "name": "Reserved",
+            "access": "RO",
+            "default": "27'b0",
+            "description": "Reserved. Must be kept at reset value (0)."
+          },
+          {
+            "bits": "4",
+            "name": "CFG_VALID",
+            "access": "RO",
+            "default": "1'b0",
+            "description": "Configuration Valid Flag:; 0: Channel does not hold a valid active configuration.; 1: Valid configuration has been applied to Channel i via cmd_apply."
+          },
+          {
+            "bits": "3",
+            "name": "IDLE_LEVEL",
+            "access": "RO",
+            "default": "1'b0",
+            "description": "Active Idle Output Level (Shadow):; 0: Drive pwm_out[i] Low (0) when channel is idle/stopped.; 1: Drive pwm_out[i] High (1) when channel is idle/stopped."
+          },
+          {
+            "bits": "2",
+            "name": "POLARITY",
+            "access": "RO",
+            "default": "1'b0",
+            "description": "Active Output Polarity (Shadow):; 0: Active-high output.; 1: Active-low output."
+          },
+          {
+            "bits": "1:0",
+            "name": "MODE[1:0]",
+            "access": "RO",
+            "default": "2'b0",
+            "description": "Active Operation Mode (Shadow):; 00: Continuous Mode; 01: One-shot Mode; 10: Burst Mode; 11: Reserved / Invalid"
+          }
+        ]
+      },
+      {
+        "section": "4.9",
+        "title": "Active Period Register",
+        "name": "ACT_PERIOD[i]",
+        "scope": "per_channel",
+        "offset": "0x001C",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "PERIOD[31:0]",
+            "access": "RO",
+            "default": "32'b0",
+            "description": "Active PWM Period (Shadow): Working number of prescaled timer ticks in one PWM period loaded from PEND_PERIOD[i] upon cmd_apply."
+          }
+        ]
+      },
+      {
+        "section": "4.10",
+        "title": "Active Width Register",
+        "name": "ACT_WIDTH[i]",
+        "scope": "per_channel",
+        "offset": "0x0020",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "WIDTH[31:0]",
+            "access": "RO",
+            "default": "32'b0",
+            "description": "Active Pulse Width (Shadow): Working number of prescaled timer ticks the PWM output stays Active per period loaded from PEND_WIDTH[i] upon cmd_apply."
+          }
+        ]
+      },
+      {
+        "section": "4.11",
+        "title": "Active Phase Register",
+        "name": "ACT_PHASE[i]",
+        "scope": "per_channel",
+        "offset": "0x0024",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "PHASE[31:0]",
+            "access": "RO",
+            "default": "32'b0",
+            "description": "Active Phase Delay (Shadow): Working phase offset in prescaled timer ticks loaded from PEND_PHASE[i] upon cmd_apply."
+          }
+        ]
+      },
+      {
+        "section": "4.12",
+        "title": "Active Divider Register",
+        "name": "ACT_DIV[i]",
+        "scope": "per_channel",
+        "offset": "0x0028",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "DIV[31:0]",
+            "access": "RO",
+            "default": "32'b0",
+            "description": "Active Clock Prescaler Divider (Shadow): Working clock division factor loaded from PEND_DIV[i] upon cmd_apply ($f_{\\text{tick}} = f_{\\text{clk}} / (\\text{DIV} + 1)$)."
+          }
+        ]
+      },
+      {
+        "section": "4.13",
+        "title": "Active Repeat Register",
+        "name": "ACT_REPEAT[i]",
+        "scope": "per_channel",
+        "offset": "0x002C",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "REPEAT[31:0]",
+            "access": "RO",
+            "default": "32'b0",
+            "description": "Active Burst Repeat Count (Shadow): Working number of PWM periods to generate in Burst Mode loaded from PEND_REPEAT[i] upon cmd_apply."
+          }
+        ]
+      },
+      {
+        "section": "4.14",
+        "title": "Prescaler Counter Register",
+        "name": "PSC_CNT[i]",
+        "scope": "per_channel",
+        "offset": "0x0030",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "PSC_CNT[31:0]",
+            "access": "RO",
+            "default": "32'b0",
+            "description": "Prescaler Counter: Runtime clock divider counter for Channel i counting from 0 up to ACT_DIV[i]. Wraps to 0 and generates tick_en when PSC_CNT[i] == ACT_DIV[i]."
+          }
+        ]
+      },
+      {
+        "section": "4.15",
+        "title": "Period Tick Counter Register",
+        "name": "PERIOD_CNT[i]",
+        "scope": "per_channel",
+        "offset": "0x0034",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "PERIOD_CNT[31:0]",
+            "access": "RO",
+            "default": "32'b0",
+            "description": "Period Tick Counter: Runtime PWM period tick counter for Channel i counting from 0 up to ACT_PERIOD[i] - 1 on each tick_en."
+          }
+        ]
+      },
+      {
+        "section": "4.16",
+        "title": "Burst Repeat Counter Register",
+        "name": "REPEAT_CNT[i]",
+        "scope": "per_channel",
+        "offset": "0x0038",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:0",
+            "name": "REPEAT_CNT[31:0]",
+            "access": "RO",
+            "default": "32'b0",
+            "description": "Burst Repeat Counter: Runtime counter tracking the number of completed PWM periods for Channel i in Burst Mode (0 to ACT_REPEAT[i])."
+          }
+        ]
+      },
+      {
+        "section": "4.17",
+        "title": "Channel Status Register",
+        "name": "CH_STAT",
+        "scope": "global",
+        "offset": "0x003C",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:24",
+            "name": "Reserved",
+            "access": "RO",
+            "default": "8'b0",
+            "description": "Reserved. Must be kept at reset value (0)."
+          },
+          {
+            "bits": "23:16",
+            "name": "CH_UPDATE_PENDING[7:0]",
+            "access": "RO",
+            "default": "8'b0",
+            "description": "Channel Update Pending Flags ([3*N_CH-1:2*N_CH]):; 0: No pending shadow update waiting on Channel i.; 1: Channel i has an accepted cmd_apply waiting for the next Period Boundary."
+          },
+          {
+            "bits": "15:8",
+            "name": "CH_RUNNING[7:0]",
+            "access": "RO",
+            "default": "8'b0",
+            "description": "Channel Running Flags ([2*N_CH-1:N_CH]):; 0: Channel i is idle/stopped.; 1: Channel i is actively generating PWM waveforms."
+          },
+          {
+            "bits": "7:0",
+            "name": "CH_READY[7:0]",
+            "access": "RO",
+            "default": "8'b0",
+            "description": "Channel Ready Flags ([N_CH-1:0]):; 0: Channel i is unconfigured or currently running.; 1: Channel i holds a valid Active Configuration, is IDLE, and is ready for cmd_start."
+          }
+        ]
+      },
+      {
+        "section": "4.18",
+        "title": "Interrupt Status Register",
+        "name": "IRQ_STAT",
+        "scope": "global",
+        "offset": "0x0040",
+        "reset_value": "0x0000_0000",
+        "fields": [
+          {
+            "bits": "31:16",
+            "name": "Reserved",
+            "access": "RO",
+            "default": "16'b0",
+            "description": "Reserved. Must be kept at reset value (0)."
+          },
+          {
+            "bits": "15:8",
+            "name": "CFG_ERR[7:0]",
+            "access": "RO",
+            "default": "8'b0",
+            "description": "Configuration Error Sticky Flags ([2*N_CH-1:N_CH]):; 0: No configuration error pending on Channel i.; 1: Invalid Pending Configuration rejected on cmd_apply for Channel i. Cleared via irq_eoi[N_CH + i]."
+          },
+          {
+            "bits": "7:0",
+            "name": "CH_DONE[7:0]",
+            "access": "RO",
+            "default": "8'b0",
+            "description": "Channel Done Sticky Flags ([N_CH-1:0]):; 0: Channel i has not completed One-shot/Burst operation.; 1: Channel i completed One-shot (1 period) or Burst (REPEAT periods) generation. Cleared via irq_eoi[i]."
+          }
+        ]
+      }
+    ]
+  },
+  "signal_timing_rules": [
+    {
+      "signal_group": "cfg_we",
+      "protocol_behavior": "Level-based: Every rising edge of clk with cfg_we == 1 performs a Configuration Write into channel cfg_ch_id."
+    },
+    {
+      "signal_group": "cfg_*",
+      "protocol_behavior": "Synchronous Data: Must be stable at the rising edge of clk when cfg_we == 1. May change on the next cycle to configure another channel."
+    },
+    {
+      "signal_group": "cmd_start, cmd_stop, cmd_apply",
+      "protocol_behavior": "Rising-edge triggered: Command executes only on a LOW -> HIGH (0 -> 1) transition sampled at the rising edge of clk. Holding the signal HIGH across multiple cycles does not repeat the command."
+    },
+    {
+      "signal_group": "cmd_ch_mask",
+      "protocol_behavior": "Synchronous Data: Must be stable at the rising edge of clk when a command rising edge occurs."
+    },
+    {
+      "signal_group": "ch_ready, ch_running, ch_update_pending",
+      "protocol_behavior": "Status Level: Continuously reflects the real-time state of each channel."
+    },
+    {
+      "signal_group": "irq",
+      "protocol_behavior": "Sticky Pending Level: Held HIGH as long as at least one bit in (irq_status & irq_enable) remains 1."
+    },
+    {
+      "signal_group": "irq_eoi",
+      "protocol_behavior": "Clear Mask: Any bit HIGH at the rising edge of clk clears the corresponding bit in irq_status. If a hardware event and irq_eoi occur on the same clock edge for the same bit, the new hardware event takes priority (status bit remains 1)."
+    }
+  ],
+  "design_constraints": [
+    "PERIOD > 0, WIDTH <= PERIOD, and PHASE + WIDTH <= PERIOD.",
+    "Invalid configurations must be rejected upon cmd_apply and flagged in irq_status[2*N_CH-1:N_CH].",
+    "cmd_start is only accepted when the target channel holds a valid Active Configuration.",
+    "Upon cmd_stop (or mode completion), pwm_out returns to the configured cfg_idle_level.",
+    "If cmd_start and cmd_stop occur simultaneously for the same channel, cmd_stop takes priority."
+  ]
+}

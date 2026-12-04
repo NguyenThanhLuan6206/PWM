@@ -1,0 +1,287 @@
+{
+  "shard_type": "fsm",
+  "fsm_name": "cmd_sync_ctrl_fsm",
+  "sheet_id": "FSM-01",
+  "functional_group": "Command & Sync Start/Stop (5.1.1, 5.3)",
+  "spec_summary": {
+    "section": "5.3",
+    "title": "Command & Synchronous Start/Stop Control",
+    "fsm_name": "cmd_sync_ctrl_fsm",
+    "description": "This sub-FSM detects rising edges on cmd_start and cmd_stop, enforces STOP priority over START when both occur simultaneously, and synchronously starts or stops all channels selected by cmd_ch_mask (FR04).",
+    "assets": [
+      {
+        "alt": "Command & Synchronous Start/Stop FSM",
+        "path": "assets/fsm_png/cmd_sync_ctrl_fsm.png"
+      },
+      {
+        "alt": "Command & Synchronous Start/Stop timing",
+        "path": "assets/waveform_png/cmd_sync_ctrl_timing.png"
+      }
+    ]
+  },
+  "spec_states": {
+    "section": "5.1.1",
+    "title": "Command & Synchronous Start/Stop Control States",
+    "states": [
+      {
+        "name": "ST_IDLE",
+        "description": "Initial state after reset (rst_n == 0); the channel is unconfigured (ch_ready[i] = 0, ch_running[i] = 0) and pwm_out[i] is driven to 0."
+      },
+      {
+        "name": "ST_CH_READY",
+        "description": "Channel holds a valid Active Configuration (ch_ready[i] = 1, ch_running[i] = 0) and drives pwm_out[i] = ACT_CTRL[i].IDLE_LEVEL while waiting for a command."
+      },
+      {
+        "name": "ST_CMD_PRIO_EVAL",
+        "description": "Evaluates rising-edge commands (cmd_start, cmd_stop) qualified by cmd_ch_mask[i]. Enforces cmd_stop priority over cmd_start if both occur simultaneously."
+      },
+      {
+        "name": "ST_SYNC_START",
+        "description": "Synchronously initializes prescaler and period counters across all masked ready channels on the same rising clk edge (ch_running[i] = 1, ch_ready[i] = 0)."
+      },
+      {
+        "name": "ST_FORCE_STOP",
+        "description": "Immediately stops PWM generation on cmd_stop or mode completion, resets runtime counters, drives pwm_out[i] to ACT_CTRL[i].IDLE_LEVEL, and returns to ST_CH_READY."
+      }
+    ]
+  },
+  "drawio_fsm": {
+    "sheet_id": "FSM-01",
+    "tab_name": "cmd_sync_ctrl_fsm",
+    "xml_diagram_name": "Page-1",
+    "diagram_id": "8GVg3lcZW7UyxykIA48z",
+    "standalone_file": "inputs/fsm/cmd_sync_ctrl_fsm.xml",
+    "functional_group": "Command & Sync Start/Stop (5.1.1, 5.3)",
+    "cell_count": 20,
+    "counts": {
+      "states": 5,
+      "decisions": 2,
+      "transitions": 7,
+      "annotations": 0
+    },
+    "states": [
+      {
+        "id": "2",
+        "name": "ST_ACT_LOAD_IMM",
+        "fill_color": "#0050ef",
+        "geometry": {
+          "x": 385,
+          "y": 100,
+          "width": 160,
+          "height": 60
+        }
+      },
+      {
+        "id": "3",
+        "name": "ST_CH_READY",
+        "fill_color": "#647687",
+        "geometry": {
+          "x": 390,
+          "y": 220,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "5",
+        "name": "ST_FORCE_STOP",
+        "fill_color": "#647687",
+        "geometry": {
+          "x": 180,
+          "y": 347.5,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "6",
+        "name": "ST_SYNC_START",
+        "fill_color": "#647687",
+        "geometry": {
+          "x": 390,
+          "y": 480,
+          "width": 150,
+          "height": 60
+        }
+      },
+      {
+        "id": "8",
+        "name": "ST_MODE_DONE",
+        "fill_color": "#e51400",
+        "geometry": {
+          "x": 180,
+          "y": 480,
+          "width": 150,
+          "height": 60
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "4",
+        "name": "ST_CMD_PRIO_EVAL",
+        "fill_color": "#60a917",
+        "geometry": {
+          "x": 385,
+          "y": 340,
+          "width": 160,
+          "height": 75
+        }
+      },
+      {
+        "id": "7",
+        "name": "ST_MODE_DECIDE",
+        "fill_color": "#60a917",
+        "geometry": {
+          "x": 385,
+          "y": 600,
+          "width": 160,
+          "height": 75
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "id": "9",
+        "from_id": "2",
+        "from_state": "ST_ACT_LOAD_IMM",
+        "to_id": "3",
+        "to_state": "ST_CH_READY",
+        "condition": "unconditional"
+      },
+      {
+        "id": "10",
+        "from_id": "3",
+        "from_state": "ST_CH_READY",
+        "to_id": "4",
+        "to_state": "ST_CMD_PRIO_EVAL",
+        "condition": "cmd_edge && mask[i]"
+      },
+      {
+        "id": "12",
+        "from_id": "4",
+        "from_state": "ST_CMD_PRIO_EVAL",
+        "to_id": "5",
+        "to_state": "ST_FORCE_STOP",
+        "condition": "stop_pulse (prio)"
+      },
+      {
+        "id": "14",
+        "from_id": "4",
+        "from_state": "ST_CMD_PRIO_EVAL",
+        "to_id": "6",
+        "to_state": "ST_SYNC_START",
+        "condition": "start_pulse && !stop_pulse"
+      },
+      {
+        "id": "16",
+        "from_id": "6",
+        "from_state": "ST_SYNC_START",
+        "to_id": "7",
+        "to_state": "ST_MODE_DECIDE",
+        "condition": "unconditional"
+      },
+      {
+        "id": "17",
+        "from_id": "8",
+        "from_state": "ST_MODE_DONE",
+        "to_id": "5",
+        "to_state": "ST_FORCE_STOP",
+        "condition": "unconditional"
+      },
+      {
+        "id": "18",
+        "from_id": "5",
+        "from_state": "ST_FORCE_STOP",
+        "to_id": "3",
+        "to_state": "ST_CH_READY",
+        "condition": "pwm_out = idle_level"
+      }
+    ],
+    "annotations": [],
+    "warnings": [
+      "Standalone XML uses default internal diagram tab name \"Page-1\" instead of \"cmd_sync_ctrl_fsm\"."
+    ],
+    "sha256": "65bdf597205c9a12a3de9a902b8477cbf8136446411054d4877dc6b45f60b626",
+    "master_tab_parity": true
+  },
+  "waveform_timing": {
+    "signal": [
+      {
+        "name": "clk",
+        "wave": "P..........."
+      },
+      {
+        "name": "cmd_start",
+        "wave": "0..1.0...10..",
+        "phase": 0.5
+      },
+      {
+        "name": "cmd_stop",
+        "wave": "0.....10.10..",
+        "phase": 0.5
+      },
+      {
+        "name": "cmd_ch_mask[3:0]",
+        "wave": "=..=..=......",
+        "data": [
+          "0000",
+          "0011",
+          "0010"
+        ],
+        "phase": 0.5
+      },
+      {},
+      {
+        "name": "ch_ready[1:0]",
+        "wave": "=..=..=.....",
+        "data": [
+          "11",
+          "00",
+          "10"
+        ]
+      },
+      {
+        "name": "ch_running[1:0]",
+        "wave": "=..=..=.....",
+        "data": [
+          "00",
+          "11",
+          "01"
+        ]
+      },
+      {
+        "name": "PERIOD_CNT[0]",
+        "wave": "=...========",
+        "data": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "0",
+          "1",
+          "2",
+          "3",
+          "0"
+        ]
+      },
+      {
+        "name": "PERIOD_CNT[1]",
+        "wave": "=...===.....",
+        "data": [
+          "0",
+          "1",
+          "2",
+          "0"
+        ]
+      }
+    ],
+    "head": {
+      "text": "Command & Synchronous Start/Stop",
+      "tick": 0
+    },
+    "config": {
+      "hscale": 1
+    }
+  }
+}
